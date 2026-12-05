@@ -1,6 +1,6 @@
 # 開発の進め方・リリース・発信
 
-> 関連: [open-questions.md](open-questions.md) / [decisions.md](decisions.md)
+> 関連: [open-questions.md](open-questions.md)
 
 ## 確定
 
@@ -15,12 +15,15 @@
 
 - ゲームそのものだけでなく、AIを活用してどのようにゲームを開発しているかという過程を、XやYouTubeなどで発信する。
 
+### 公式攻略サイト
+
+- ゲーム外のおまけであり、ゲーム内には一切登場しない。現時点では検討しない。
+
 ## 未決定事項
 
 - 初期リリースの規模と内容
 - 技術スタック
 - 開発のマイルストーン
-- 公式攻略サイトの制作時期（[strategy-site.md](strategy-site.md)）
 - オンライン要素の採用範囲と時期（[online.md](online.md)）
 
 ## 初期リリースの範囲（未定）

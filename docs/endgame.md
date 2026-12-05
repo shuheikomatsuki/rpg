@@ -17,7 +17,6 @@
 - 地下闘技場（[gameplay/underworld.md](gameplay/underworld.md)）
 - 高難易度大会
 - PvP、オンラインランキング（[online.md](online.md)）
-- 希少車両の購入
 - 未踏地域の探索
 - 隠しイベント
 - アップデートによる新地域の追加
