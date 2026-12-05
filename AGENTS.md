@@ -29,7 +29,8 @@
 | [docs/gameplay/transportation.md](docs/gameplay/transportation.md) | 乗り物・交通 |
 | [docs/gameplay/day-night.md](docs/gameplay/day-night.md) | 昼夜・宿泊・回復 |
 | [docs/ui-ux.md](docs/ui-ux.md) | 操作・UI・メニュー・目標表示 |
-| [docs/online.md](docs/online.md) | アカウント・クラウドセーブ・オンライン要素 |
+| [docs/save.md](docs/save.md) | セーブ方式・保存先 |
+| [docs/online.md](docs/online.md) | アカウント・オンライン要素 |
 | [docs/endgame.md](docs/endgame.md) | クリア後のコンテンツ |
 | [docs/asset-generation.md](docs/asset-generation.md) | AIによるアセット・データ制作 |
 | [docs/roadmap.md](docs/roadmap.md) | 開発の進め方、初期リリース、発信 |
