@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { mapDesigns } from '../content/maps/index.ts';
 import { messages } from '../content/messages.ts';
+import { createWorld } from '../content/world.ts';
+import { Game } from '../src/game/game.ts';
+import { looks } from '../src/render/textures.ts';
 import { prefabs } from '../content/prefabs.ts';
 import { scenes } from '../content/scenes.ts';
 import { newGameState } from '../content/start.ts';
@@ -56,7 +59,12 @@ for (const scene of scenes) {
   if (sceneIds.has(scene.id)) report(`場面 "${scene.id}" が重複している`);
   sceneIds.add(scene.id);
   checkState(`場面 "${scene.id}"`, scene.state);
-  if (scene.message !== undefined && !messages[scene.message]) report(`場面 "${scene.id}": 文章 "${scene.message}" が存在しない`);
+  try {
+    const game = new Game(createWorld(), scene.state);
+    scene.setup?.(game);
+  } catch (e) {
+    report(`場面 "${scene.id}" の準備で失敗した: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 for (const map of maps.values()) {
@@ -99,6 +107,16 @@ for (const map of maps.values()) {
       return map.isWalkable(sign.at[0] - dx, sign.at[1] - dy);
     });
     if (!readable) report(`${label} の上下左右がすべて歩けず、読めない`);
+  }
+  for (const npc of map.map.npcs) {
+    const label = `${map.map.id}: 人 "${npc.id}" ${fmt(npc.at)}`;
+    if (!messages[npc.talk]) report(`${label} の会話 "${npc.talk}" が存在しない`);
+    if (!looks[npc.look]) report(`${label} の見た目 "${npc.look}" が存在しない。存在する見た目: ${Object.keys(looks).join(', ')}`);
+    const reachable = dirs.some((d) => {
+      const [dx, dy] = dirStep[d];
+      return map.isWalkable(npc.at[0] - dx, npc.at[1] - dy);
+    });
+    if (!reachable) report(`${label} の上下左右がすべて歩けず、話しかけられない`);
   }
 }
 

@@ -1,19 +1,17 @@
+import { Dialog, type ChoiceView, type DialogStep, type MessageView } from './dialog.ts';
+import type { InputFrame } from './input.ts';
 import type { MapQuery } from './map/query.ts';
 import type { GameState } from './state.ts';
 import { minutesPerDay } from './state.ts';
-import { layoutText } from './text/layout.ts';
-import { nightFactor } from './time.ts';
+import { fillTemplate, type TemplateParams } from './text/template.ts';
+import { formatClock, nightFactor } from './time.ts';
 import { dirStep, type Dir } from './types.ts';
 import type { World } from './world.ts';
 
 export const ticksPerSecond = 60;
 export const ticksPerCell = 10;
-export const ticksPerChar = 2;
 
-export interface InputFrame {
-  readonly dir: Dir | null;
-  readonly confirm: boolean;
-}
+export type GameAction = { readonly type: 'none' };
 
 export interface PlayerView {
   readonly x: number;
@@ -22,22 +20,11 @@ export interface PlayerView {
   readonly walkPhase: number;
 }
 
-export interface MessageView {
-  readonly id: string;
-  readonly page: number;
-  readonly pages: number;
-  readonly lines: readonly string[];
-  readonly shown: number;
-  readonly complete: boolean;
-}
-
-interface OpenMessage {
-  readonly id: string;
-  readonly pages: readonly string[];
-  page: number;
-  lines: readonly string[];
-  total: number;
-  typed: number;
+export interface UiView {
+  readonly clock: string;
+  readonly night: boolean;
+  readonly message: MessageView | null;
+  readonly choice: ChoiceView | null;
 }
 
 interface Movement {
@@ -46,11 +33,14 @@ interface Movement {
   progress: number;
 }
 
+const opposite: Readonly<Record<Dir, Dir>> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
 export class Game {
   readonly world: World;
   private current: GameState;
   private movement: Movement | null = null;
-  private openMessage: OpenMessage | null = null;
+  private readonly dialog = new Dialog<GameAction>();
+  private readonly npcFacing = new Map<string, Dir>();
   private mapVersion = 0;
   private tickCount = 0;
 
@@ -84,24 +74,44 @@ export class Game {
   }
 
   get message(): MessageView | null {
-    const m = this.openMessage;
-    if (!m) return null;
-    const shown = Math.min(m.total, Math.floor(m.typed / ticksPerChar));
-    return { id: m.id, page: m.page, pages: m.pages.length, lines: m.lines, shown, complete: shown >= m.total };
+    return this.dialog.message();
   }
 
-  showMessage(id: string, options: { readonly complete?: boolean } = {}): void {
+  get choice(): ChoiceView | null {
+    return this.dialog.choiceView();
+  }
+
+  ui(): UiView {
+    return { clock: formatClock(this.current.minutes), night: this.night >= 0.5, message: this.message, choice: this.choice };
+  }
+
+  npcFacingOf(id: string): Dir | undefined {
+    return this.npcFacing.get(id);
+  }
+
+  text(id: string, params: TemplateParams = {}): string[] {
     const pages = this.world.messages[id];
     if (!pages || pages.length === 0) throw new Error(`文章 "${id}" が存在しない`);
-    this.openMessage = { id, pages, page: 0, lines: [], total: 0, typed: 0 };
-    this.turnPage(0);
-    if (options.complete) this.openMessage.typed = this.openMessage.total * ticksPerChar;
+    return pages.map((p) => fillTemplate(p, params));
+  }
+
+  say(id: string, params: TemplateParams = {}): void {
+    this.dialog.push({ kind: 'text', pages: this.text(id, params) });
+  }
+
+  showDialog(...steps: DialogStep<GameAction>[]): void {
+    this.dialog.push(...steps);
+  }
+
+  completeTyping(): void {
+    this.dialog.completeTyping();
   }
 
   load(state: GameState): void {
     this.current = state;
     this.movement = null;
-    this.openMessage = null;
+    this.dialog.clear();
+    this.npcFacing.clear();
     this.mapVersion++;
   }
 
@@ -120,8 +130,9 @@ export class Game {
   tick(input: InputFrame): void {
     this.tickCount++;
     this.advanceClock();
-    if (this.openMessage) {
-      this.updateMessage(this.openMessage, input.confirm);
+    if (this.dialog.active) {
+      const action = this.dialog.tick(input);
+      if (action) this.perform(action);
       return;
     }
     if (this.movement) {
@@ -133,34 +144,11 @@ export class Game {
     if (input.dir) this.tryMove(input.dir);
   }
 
-  private turnPage(page: number): void {
-    const m = this.openMessage;
-    if (!m) return;
-    const lines = layoutText(m.pages[page] ?? '');
-    m.page = page;
-    m.lines = lines;
-    m.total = lines.reduce((n, l) => n + [...l].length, 0);
-    m.typed = 0;
-  }
-
-  private updateMessage(m: OpenMessage, confirm: boolean): void {
-    const complete = Math.floor(m.typed / ticksPerChar) >= m.total;
-    if (!confirm) {
-      if (!complete) m.typed++;
-      return;
+  private perform(action: GameAction): void {
+    switch (action.type) {
+      case 'none':
+        break;
     }
-    if (!complete) m.typed = m.total * ticksPerChar;
-    else if (m.page + 1 < m.pages.length) this.turnPage(m.page + 1);
-    else this.openMessage = null;
-  }
-
-  private examine(): boolean {
-    const { x, y, facing } = this.current.player;
-    const [dx, dy] = dirStep[facing];
-    const sign = this.map.signAt(x + dx, y + dy);
-    if (!sign) return false;
-    this.showMessage(sign.message);
-    return true;
   }
 
   private advanceClock(): void {
@@ -171,6 +159,24 @@ export class Game {
       day++;
     }
     this.current = { ...this.current, minutes, day };
+  }
+
+  private examine(): boolean {
+    const { x, y, facing } = this.current.player;
+    const [dx, dy] = dirStep[facing];
+    const map = this.map;
+    const npc = map.npcAt(x + dx, y + dy);
+    if (npc) {
+      this.npcFacing.set(npc.id, opposite[facing]);
+      this.say(npc.talk);
+      return true;
+    }
+    const sign = map.signAt(x + dx, y + dy);
+    if (sign) {
+      this.say(sign.message);
+      return true;
+    }
+    return false;
   }
 
   private tryMove(dir: Dir): void {

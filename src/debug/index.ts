@@ -1,5 +1,7 @@
 import { scenes } from '../../content/scenes.ts';
-import { ticksPerCell, type MessageView } from '../game/game.ts';
+import type { ChoiceView, MessageView } from '../game/dialog.ts';
+import { ticksPerCell } from '../game/game.ts';
+import { noInput, type InputFrame } from '../game/input.ts';
 import type { GameState } from '../game/state.ts';
 import { formatClock } from '../game/time.ts';
 import type { Dir } from '../game/types.ts';
@@ -11,15 +13,25 @@ export interface DebugContext {
   readonly world: WorldRenderer;
 }
 
+export type DebugKey = 'confirm' | 'cancel' | Dir;
+
+export type DebugState = GameState & {
+  readonly clock: string;
+  readonly moving: boolean;
+  readonly message: MessageView | null;
+  readonly choice: ChoiceView | null;
+};
+
 export interface DebugApi {
   readonly scenes: () => string[];
   readonly loadScene: (id: string) => void;
-  readonly state: () => GameState & { readonly clock: string; readonly moving: boolean; readonly message: MessageView | null };
+  readonly state: () => DebugState;
   readonly pause: () => void;
   readonly resume: () => void;
   readonly step: (ticks: number, dir?: Dir) => void;
   readonly walk: (dir: Dir, cells: number) => void;
-  readonly press: () => void;
+  readonly press: (key?: DebugKey) => void;
+  readonly npcFacing: (id: string) => Dir | undefined;
   readonly render: () => void;
   readonly stats: () => { readonly drawCalls: number; readonly triangles: number; readonly frameTimes: readonly number[] };
 }
@@ -30,6 +42,12 @@ declare global {
   }
 }
 
+function keyInput(key: DebugKey): InputFrame {
+  if (key === 'confirm') return { ...noInput, confirm: true };
+  if (key === 'cancel') return { ...noInput, cancel: true };
+  return { ...noInput, press: key };
+}
+
 export function installDebug(ctx: DebugContext): void {
   const { loop, world } = ctx;
   const game = loop.game;
@@ -37,13 +55,13 @@ export function installDebug(ctx: DebugContext): void {
     const scene = scenes.find((s) => s.id === id);
     if (!scene) throw new Error(`場面 "${id}" が存在しない。存在する場面: ${scenes.map((s) => s.id).join(', ')}`);
     game.load(scene.state);
-    if (scene.message) game.showMessage(scene.message, { complete: true });
+    if (scene.setup) scene.setup(game);
     world.render(game);
   };
   const api: DebugApi = {
     scenes: () => scenes.map((s) => s.id),
     loadScene,
-    state: () => ({ ...game.state, clock: formatClock(game.state.minutes), moving: game.moving, message: game.message }),
+    state: () => ({ ...game.state, clock: formatClock(game.state.minutes), moving: game.moving, message: game.message, choice: game.choice }),
     pause: () => {
       loop.paused = true;
     },
@@ -51,18 +69,19 @@ export function installDebug(ctx: DebugContext): void {
       loop.paused = false;
     },
     step: (ticks, dir) => {
-      loop.step(ticks, { dir: dir ?? null, confirm: false });
+      loop.step(ticks, { ...noInput, dir: dir ?? null });
       world.render(game);
     },
     walk: (dir, cells) => {
-      loop.step((cells - 1) * ticksPerCell + 1, { dir, confirm: false });
-      while (game.moving) loop.step(1, { dir: null, confirm: false });
+      loop.step((cells - 1) * ticksPerCell + 1, { ...noInput, dir });
+      while (game.moving) loop.step(1, noInput);
       world.render(game);
     },
-    press: () => {
-      loop.step(1, { dir: null, confirm: true });
+    press: (key = 'confirm') => {
+      loop.step(1, keyInput(key));
       world.render(game);
     },
+    npcFacing: (id) => game.npcFacingOf(id),
     render: () => world.render(game),
     stats: () => ({
       drawCalls: world.renderer.info.render.calls,

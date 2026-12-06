@@ -38,6 +38,14 @@ export interface Sign {
   readonly message: string;
 }
 
+export interface Npc {
+  readonly id: string;
+  readonly at: Point;
+  readonly facing: Dir;
+  readonly look: string;
+  readonly talk: string;
+}
+
 export interface GameMap {
   readonly id: string;
   readonly kind: 'outdoor' | 'indoor';
@@ -48,4 +56,5 @@ export interface GameMap {
   readonly buildings: readonly Building[];
   readonly doors: readonly Door[];
   readonly signs: readonly Sign[];
+  readonly npcs: readonly Npc[];
 }

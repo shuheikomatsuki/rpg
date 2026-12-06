@@ -1,4 +1,5 @@
-import { ticksPerSecond, type Game, type InputFrame } from './game/game.ts';
+import { ticksPerSecond, type Game } from './game/game.ts';
+import type { InputFrame } from './game/input.ts';
 
 const tickMs = 1000 / ticksPerSecond;
 const maxCatchUpTicks = 5;

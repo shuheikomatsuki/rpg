@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { MapQuery } from '../game/map/query.ts';
 import type { Building } from '../game/map/types.ts';
-import { context2d, pixelTexture, type Textures } from './textures.ts';
+import { characterTexture, context2d, pixelTexture, type Textures } from './textures.ts';
 
 const storyHeight = 1.1;
 const roofRise = 0.9;
@@ -27,6 +27,7 @@ export class MapScene {
   readonly glowMaterials: THREE.MeshBasicMaterial[] = [];
   readonly lampHead: THREE.MeshBasicMaterial;
   readonly player: THREE.Sprite;
+  readonly npcs = new Map<string, THREE.Sprite>();
 
   constructor(query: MapQuery, tex: Textures) {
     const map = query.map;
@@ -36,9 +37,16 @@ export class MapScene {
     this.buildProps(query, tex);
     for (const b of map.buildings) this.buildBuilding(b, tex);
     if (this.indoor) this.buildIndoorWalls(query, tex);
-    this.player = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.character.down[0] }));
+    this.player = new THREE.Sprite(new THREE.SpriteMaterial({ map: characterTexture(tex, 'hero', 'down', 0) }));
     this.player.center.set(0.5, 0);
     this.scene.add(this.player);
+    for (const npc of map.npcs) {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: characterTexture(tex, npc.look, npc.facing, 0) }));
+      sprite.center.set(0.5, 0);
+      sprite.position.set(npc.at[0] + 0.5, 0, npc.at[1] + 0.5);
+      this.npcs.set(npc.id, sprite);
+      this.scene.add(sprite);
+    }
   }
 
   private glowMaterial(color: string): THREE.MeshBasicMaterial {
