@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from '../game/game.ts';
 import { MapScene } from './mapScene.ts';
+import { MessageWindow } from './messageWindow.ts';
 import type { Textures } from './textures.ts';
 
 export const screenWidth = 320;
@@ -23,6 +24,7 @@ export class WorldRenderer {
   private readonly ambient = new THREE.AmbientLight('#ffffff', 1.1);
   private readonly sun = new THREE.DirectionalLight('#ffffff', 1.6);
   private readonly scenes = new Map<string, MapScene>();
+  private readonly messageWindow = new MessageWindow(screenWidth, screenHeight);
 
   constructor(canvasParent: HTMLElement, tex: Textures) {
     this.tex = tex;
@@ -67,5 +69,13 @@ export class WorldRenderer {
     s.lampHead.color.copy(lampOff).lerp(lampOn, night);
 
     this.renderer.render(s.scene, this.camera);
+
+    const message = game.message;
+    if (message) {
+      this.messageWindow.update(message, Math.floor(game.ticks / 30) % 2 === 0);
+      this.renderer.autoClear = false;
+      this.renderer.render(this.messageWindow.scene, this.messageWindow.camera);
+      this.renderer.autoClear = true;
+    }
   }
 }

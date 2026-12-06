@@ -7,7 +7,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}{ext}',
   expect: {
-    toHaveScreenshot: { maxDiffPixelRatio: 0.002, animations: 'disabled' },
+    toHaveScreenshot: { maxDiffPixels: 0, animations: 'disabled' },
   },
   use: {
     viewport: { width: 960, height: 720 },

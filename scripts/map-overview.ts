@@ -1,10 +1,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 import { createWorld } from '../content/world.ts';
-import type { Terrain } from '../src/game/map/types.ts';
+import type { PropKind, Terrain } from '../src/game/map/types.ts';
 
 const cell = 8;
 type Rgb = readonly [number, number, number];
+
+const propColors: Record<PropKind, Rgb> = { tree: [24, 92, 36], lamp: [255, 214, 96], sign: [150, 96, 48] };
 
 const terrainColor: Record<Terrain, Rgb> = {
   grass: [95, 174, 69],
@@ -60,7 +62,7 @@ for (const query of createWorld().all()) {
     fill(b.at[0] * cell, b.at[1] * cell, (b.at[0] + b.size[0]) * cell, (b.at[1] + b.size[1]) * cell, roofColor[b.roof] ?? [120, 120, 120]);
   }
   for (const p of map.props) {
-    const c: Rgb = p.kind === 'tree' ? [24, 92, 36] : [255, 214, 96];
+    const c = propColors[p.kind];
     fill(p.at[0] * cell + 1, p.at[1] * cell + 1, (p.at[0] + 1) * cell - 1, (p.at[1] + 1) * cell - 1, c);
   }
   for (const d of map.doors) fill(d.at[0] * cell + 2, d.at[1] * cell + 2, (d.at[0] + 1) * cell - 2, (d.at[1] + 1) * cell - 2, [230, 40, 40]);

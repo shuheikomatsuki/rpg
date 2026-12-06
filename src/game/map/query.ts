@@ -1,5 +1,5 @@
 import type { Point } from '../types.ts';
-import type { Door, GameMap, Terrain } from './types.ts';
+import type { Door, GameMap, Sign, Terrain } from './types.ts';
 
 const blockingTerrain: ReadonlySet<Terrain> = new Set<Terrain>(['water', 'wall']);
 
@@ -34,6 +34,10 @@ export class MapQuery {
 
   isWalkable(x: number, y: number): boolean {
     return this.inBounds(x, y) && !this.blocked[this.index(x, y)];
+  }
+
+  signAt(x: number, y: number): Sign | undefined {
+    return this.map.signs.find((s) => s.at[0] === x && s.at[1] === y);
   }
 
   doorAt(x: number, y: number): Door | undefined {

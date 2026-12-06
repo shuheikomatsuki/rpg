@@ -15,6 +15,7 @@
 - 昼夜で景観が変化する（仕組みは [gameplay/day-night.md](gameplay/day-night.md)）。
 - フィールドは2.5D（3Dの背景と2Dのキャラクターの組み合わせ）とする。Blenderなどの3Dモデリングツールは使わず、Three.js でプログラム的に作る（技術は [tech.md](tech.md)）。
 - フィールドの移動は、マス目単位で上下左右の4方向に動く方式とする（ポケモン型）。
+- 文字のフォントは PixelMplus12（横12×縦12のドット絵風の日本語フォント、M+ FONT LICENSE で商用も含め自由に使える）とする。
 - 戦闘はドラクエ型の正面視点とし、敵は静止画を動かす演出、味方は顔アイコンで表示する（詳細は [gameplay/battle.md](gameplay/battle.md)）。
 
 ## 有力候補

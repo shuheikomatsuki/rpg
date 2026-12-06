@@ -3,11 +3,16 @@ import { createWorld } from '../content/world.ts';
 import { Game } from './game/game.ts';
 import { Keyboard } from './input/keyboard.ts';
 import { GameLoop } from './loop.ts';
+import fontUrl from '../assets/fonts/PixelMplus12-Regular.ttf?url';
+import { fontFamily } from './render/messageWindow.ts';
 import { createTextures } from './render/textures.ts';
 import { screenHeight, screenWidth, WorldRenderer } from './render/worldRenderer.ts';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app がない');
+
+const face = new FontFace(fontFamily, `url(${fontUrl})`);
+document.fonts.add(await face.load());
 
 const game = new Game(createWorld(), newGameState);
 const world = new WorldRenderer(root, createTextures());

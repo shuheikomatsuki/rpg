@@ -1,7 +1,7 @@
 import { createRandom } from '../rng.ts';
 import { dirStep, type Point } from '../types.ts';
 import type { Area, BuildingPrefab, DesignOp, MapDesign } from './design.ts';
-import type { Building, Door, GameMap, Prop, Terrain } from './types.ts';
+import type { Building, Door, GameMap, Prop, Sign, Terrain } from './types.ts';
 
 export class MapDesignError extends Error {}
 
@@ -19,6 +19,7 @@ export function generateMap(design: MapDesign, prefabs: Readonly<Record<string, 
   const props: Prop[] = [];
   const buildings: Building[] = [];
   const doors: Door[] = [];
+  const signs: Sign[] = [];
   const occupied = Array.from({ length: width * height }, () => false);
   const reserved = Array.from({ length: width * height }, () => false);
 
@@ -98,6 +99,10 @@ export function generateMap(design: MapDesign, prefabs: Readonly<Record<string, 
       case 'props':
         for (const [x, y] of op.at) addProp(op, x, y, op.kind);
         break;
+      case 'sign':
+        addProp(op, op.at[0], op.at[1], 'sign');
+        signs.push({ at: op.at, message: op.message });
+        break;
       case 'scatter': {
         const rand = createRandom(op.seed);
         for (const [x, y] of cellsOf(op.area)) {
@@ -121,5 +126,5 @@ export function generateMap(design: MapDesign, prefabs: Readonly<Record<string, 
     }
   }
 
-  return { id: design.id, kind: design.kind, width, height, terrain, props, buildings, doors };
+  return { id: design.id, kind: design.kind, width, height, terrain, props, buildings, doors, signs };
 }

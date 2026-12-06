@@ -24,6 +24,11 @@ export async function walk(page: Page, dir: Dir, cells: number): Promise<GameSna
   return state(page);
 }
 
+export async function press(page: Page): Promise<GameSnapshot> {
+  await page.evaluate(() => window.__game?.press());
+  return state(page);
+}
+
 export async function step(page: Page, ticks: number): Promise<GameSnapshot> {
   await page.evaluate((n) => window.__game?.step(n), ticks);
   return state(page);
