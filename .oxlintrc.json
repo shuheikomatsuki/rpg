@@ -1,0 +1,108 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "import"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "ignorePatterns": [
+    "prototypes/**",
+    "dist/**",
+    "dist-preview/**",
+    "artifacts/**",
+    "test-results/**",
+    "playwright-report/**"
+  ],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": [
+              "**/debug/**",
+              "**/debug"
+            ],
+            "message": "デバッグ用のコードは src/main.ts の MODE 判定の中からだけ読み込む（本番用ビルドから取り除くため）"
+          }
+        ]
+      }
+    ],
+    "eslint/no-underscore-dangle": [
+      "error",
+      {
+        "allow": [
+          "__game"
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/game/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "three",
+                  "three/*",
+                  "**/render/**",
+                  "**/input/**",
+                  "**/debug/**",
+                  "**/content/**"
+                ],
+                "message": "ゲームの処理（src/game）は描画・入力・デバッグ・コンテンツに依存させない。描画側がゲームの状態を読み取る形にする"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "content/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "three",
+                  "three/*",
+                  "**/render/**",
+                  "**/input/**",
+                  "**/debug/**"
+                ],
+                "message": "コンテンツ（content）はゲームの処理の型だけを使い、描画・入力・デバッグに依存させない"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/main.ts",
+        "src/debug/**",
+        "scripts/**",
+        "tests/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": "off"
+      }
+    }
+  ]
+}

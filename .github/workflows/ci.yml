@@ -1,0 +1,77 @@
+name: 検証
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+      - name: pnpm を入れる
+        run: npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+      - name: 依存を入れる
+        run: pnpm install --frozen-lockfile
+      - name: 重い検証が必要か判定
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="origin/$BASE_REF"
+          else
+            base="$BEFORE_SHA"
+          fi
+          if [ -z "$base" ] || ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+            echo "heavy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$base"...HEAD)
+          if echo "$changed" | grep -v -E '^(docs/|prototypes/)|^[^/]+\.md$' | grep -q .; then
+            echo "heavy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "heavy=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 速い検証（型・lint・コメント・データ・ユニットテスト）
+        run: pnpm verify:fast
+      - name: ブラウザを入れる
+        if: steps.scope.outputs.heavy == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: ビルドと本番用ビルドの検査
+        if: steps.scope.outputs.heavy == 'true'
+        run: pnpm build:preview && pnpm build:production && pnpm check:production && pnpm maps:overview
+      - name: E2E・見た目・性能の検査
+        if: steps.scope.outputs.heavy == 'true'
+        run: pnpm test:e2e
+      - name: 結果の要約
+        if: always() && steps.scope.outputs.heavy == 'true'
+        run: node scripts/ci-summary.ts >> "$GITHUB_STEP_SUMMARY"
+      - name: 成果物を保存
+        if: always() && steps.scope.outputs.heavy == 'true'
+        uses: actions/upload-artifact@v5
+        with:
+          name: verify-results
+          path: |
+            artifacts/
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 30

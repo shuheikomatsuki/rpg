@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+tracked_env=$(git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -v -E '(^|/)\.env\.example$' || true)
+if [ -n "$tracked_env" ]; then
+  echo "プッシュを中止: .env 系のファイルが Git に含まれている（秘密情報はコミットしない）:" >&2
+  echo "$tracked_env" >&2
+  exit 1
+fi
+if ! command -v pnpm >/dev/null 2>&1; then
+  echo "プッシュを中止: pnpm が見つからない。Node.js と pnpm の版は docs/tech.md を参照" >&2
+  exit 1
+fi
+pnpm verify:fast

@@ -1,0 +1,37 @@
+{
+  "name": "rpg",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "dev": "vite",
+    "build:preview": "vite build --mode preview --outDir dist-preview",
+    "build:production": "vite build --outDir dist",
+    "typecheck": "tsc -p tsconfig.game.json && tsc -p tsconfig.json",
+    "lint": "oxlint --deny-warnings && node scripts/check-no-comments.ts",
+    "check:data": "node scripts/check-data.ts",
+    "check:production": "node scripts/check-production.ts",
+    "test:unit": "node scripts/run-unit-tests.ts",
+    "test:e2e": "playwright test",
+    "maps:overview": "node scripts/map-overview.ts",
+    "verify:fast": "pnpm typecheck && pnpm lint && pnpm check:data && pnpm test:unit",
+    "verify": "pnpm verify:fast && pnpm build:preview && pnpm build:production && pnpm check:production && pnpm maps:overview && pnpm test:e2e"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^26.6.11",
+    "@types/three": "^0.187.0",
+    "oxc-parser": "^0.160.0",
+    "oxlint": "^1.95.0",
+    "typescript": "^7.0.2",
+    "vite": "~8.4.0"
+  }
+}
