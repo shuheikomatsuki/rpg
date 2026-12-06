@@ -29,7 +29,7 @@ export type DebugState = GameState & {
 
 export interface DebugApi {
   readonly scenes: () => string[];
-  readonly loadScene: (id: string) => void;
+  readonly loadScene: (id: string, minutes?: number) => void;
   readonly state: () => DebugState;
   readonly pause: () => void;
   readonly resume: () => void;
@@ -56,10 +56,10 @@ function keyInput(key: DebugKey): InputFrame {
 export function installDebug(ctx: DebugContext): void {
   const { loop, world } = ctx;
   const game = loop.game;
-  const loadScene = (id: string) => {
+  const loadScene = (id: string, minutes?: number) => {
     const scene = scenes.find((s) => s.id === id);
     if (!scene) throw new Error(`場面 "${id}" が存在しない。存在する場面: ${scenes.map((s) => s.id).join(', ')}`);
-    game.load(scene.state);
+    game.load(minutes === undefined ? scene.state : { ...scene.state, minutes });
     if (scene.setup) scene.setup(game);
     world.render(game);
   };
@@ -98,6 +98,20 @@ export function installDebug(ctx: DebugContext): void {
 
   const params = new URLSearchParams(location.search);
   if (params.get('paused') === '1') loop.paused = true;
+  const minutes = parseTime(params.get('time'));
   const scene = params.get('scene');
-  if (scene) loadScene(scene);
+  if (scene) loadScene(scene, minutes);
+  else if (minutes !== undefined) {
+    game.load({ ...game.state, minutes });
+    world.render(game);
+  }
+}
+
+export function parseTime(value: string | null): number | undefined {
+  const m = /^(\d{1,2})(?::(\d{2}))?$/.exec(value ?? '');
+  if (!m) return undefined;
+  const hours = Number(m[1]);
+  const mins = Number(m[2] ?? 0);
+  if (hours > 23 || mins > 59) return undefined;
+  return hours * 60 + mins;
 }
