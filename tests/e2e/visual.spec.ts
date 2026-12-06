@@ -9,6 +9,6 @@ test('場面カタログの全場面の見た目が前回と変わっていな�
   for (const id of ids) {
     await openScene(page, id);
     await page.evaluate(() => window.__game?.render());
-    await expect.soft(page.locator('canvas')).toHaveScreenshot(`${id}.png`);
+    await expect.soft(page.locator('#screen')).toHaveScreenshot(`${id}.png`);
   }
 });

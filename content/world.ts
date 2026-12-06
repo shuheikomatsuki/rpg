@@ -1,7 +1,8 @@
 import { World } from '../src/game/world.ts';
 import { mapDesigns } from './maps/index.ts';
+import { messages } from './messages.ts';
 import { prefabs } from './prefabs.ts';
 
 export function createWorld(): World {
-  return new World(mapDesigns, prefabs);
+  return new World(mapDesigns, prefabs, messages);
 }

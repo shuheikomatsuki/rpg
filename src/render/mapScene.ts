@@ -70,6 +70,7 @@ export class MapScene {
   private buildProps(query: MapQuery, tex: Textures): void {
     const trees = query.map.props.filter((p) => p.kind === 'tree').map((p) => p.at);
     const lamps = query.map.props.filter((p) => p.kind === 'lamp').map((p) => p.at);
+    const signs = query.map.props.filter((p) => p.kind === 'sign').map((p) => p.at);
     if (trees.length > 0) {
       const leaf = new THREE.MeshLambertMaterial({ color: '#2f8a36', flatShading: true });
       const at = (h: number) => trees.map(([x, y]) => new THREE.Vector3(x + 0.5, h, y + 0.5));
@@ -77,6 +78,13 @@ export class MapScene {
         instanced(new THREE.CylinderGeometry(0.1, 0.14, 0.5, 6), new THREE.MeshLambertMaterial({ color: '#7a4a28' }), at(0.25)),
         instanced(new THREE.ConeGeometry(0.5, 0.8, 7), leaf, at(0.75)),
         instanced(new THREE.ConeGeometry(0.38, 0.7, 7), leaf, at(1.15)),
+      );
+    }
+    if (signs.length > 0) {
+      const at = (h: number) => signs.map(([x, y]) => new THREE.Vector3(x + 0.5, h, y + 0.5));
+      this.scene.add(
+        instanced(new THREE.BoxGeometry(0.1, 0.5, 0.1), new THREE.MeshLambertMaterial({ color: '#6b4524' }), at(0.25)),
+        instanced(new THREE.BoxGeometry(0.7, 0.4, 0.08), new THREE.MeshLambertMaterial({ color: '#b98a52' }), at(0.6)),
       );
     }
     if (lamps.length > 0) {

@@ -20,7 +20,8 @@
     "test:e2e": "playwright test",
     "maps:overview": "node scripts/map-overview.ts",
     "verify:fast": "pnpm typecheck && pnpm lint && pnpm check:data && pnpm test:unit",
-    "verify": "pnpm verify:fast && pnpm build:preview && pnpm build:production && pnpm check:production && pnpm maps:overview && pnpm test:e2e"
+    "verify": "pnpm verify:fast && pnpm build:preview && pnpm build:production && pnpm check:production && pnpm maps:overview && pnpm test:e2e",
+    "fonts:build": "node scripts/build-glyphs.ts"
   },
   "dependencies": {
     "three": "^0.187.0"
@@ -28,7 +29,9 @@
   "devDependencies": {
     "@playwright/test": "1.63.0",
     "@types/node": "^26.6.11",
+    "@types/opentype.js": "^1.3.10",
     "@types/three": "^0.187.0",
+    "opentype.js": "1.3.4",
     "oxc-parser": "^0.160.0",
     "oxlint": "^1.95.0",
     "typescript": "^7.0.2",

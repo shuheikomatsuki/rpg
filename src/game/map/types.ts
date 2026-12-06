@@ -1,7 +1,7 @@
 import type { Dir, Point } from '../types.ts';
 
 export type Terrain = 'grass' | 'flower' | 'road' | 'water' | 'floor' | 'wall';
-export type PropKind = 'tree' | 'lamp';
+export type PropKind = 'tree' | 'lamp' | 'sign';
 export type WallMaterial = 'plaster' | 'brick';
 export type RoofColor = 'red' | 'blue' | 'green';
 
@@ -33,6 +33,11 @@ export interface Prop {
   readonly at: Point;
 }
 
+export interface Sign {
+  readonly at: Point;
+  readonly message: string;
+}
+
 export interface GameMap {
   readonly id: string;
   readonly kind: 'outdoor' | 'indoor';
@@ -42,4 +47,5 @@ export interface GameMap {
   readonly props: readonly Prop[];
   readonly buildings: readonly Building[];
   readonly doors: readonly Door[];
+  readonly signs: readonly Sign[];
 }

@@ -12,11 +12,19 @@ const keyDirs: Readonly<Record<string, Dir>> = {
   KeyD: 'right',
 };
 
+const confirmKeys: ReadonlySet<string> = new Set(['Enter', 'Space', 'KeyZ']);
+
 export class Keyboard {
   private readonly held: Dir[] = [];
+  private presses = 0;
 
   constructor(target: Window) {
     target.addEventListener('keydown', (e) => {
+      if (confirmKeys.has(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) this.presses++;
+        return;
+      }
       const d = keyDirs[e.code];
       if (!d) return;
       e.preventDefault();
@@ -34,6 +42,8 @@ export class Keyboard {
   }
 
   frame(): InputFrame {
-    return { dir: this.held[this.held.length - 1] ?? null };
+    const confirm = this.presses > 0;
+    if (confirm) this.presses--;
+    return { dir: this.held[this.held.length - 1] ?? null, confirm };
   }
 }

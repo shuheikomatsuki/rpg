@@ -21,6 +21,7 @@ export type DesignOp =
   | { readonly op: 'walls' }
   | { readonly op: 'building'; readonly id: string; readonly prefab: string; readonly at: Point; readonly roof?: RoofColor; readonly door: DoorTarget }
   | { readonly op: 'props'; readonly kind: PropKind; readonly at: readonly Point[] }
+  | { readonly op: 'sign'; readonly at: Point; readonly message: string }
   | { readonly op: 'scatter'; readonly kind: PropKind | 'flower'; readonly area: Area; readonly density: number; readonly seed: number }
   | { readonly op: 'exit'; readonly id: string; readonly at: Point; readonly approach: Dir; readonly target: DoorTarget };
 

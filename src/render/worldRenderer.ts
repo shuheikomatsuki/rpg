@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { Game } from '../game/game.ts';
+import type { BitmapFont } from './bitmapFont.ts';
 import { MapScene } from './mapScene.ts';
+import { MessageWindow } from './messageWindow.ts';
 import type { Textures } from './textures.ts';
 
 export const screenWidth = 320;
@@ -23,13 +25,24 @@ export class WorldRenderer {
   private readonly ambient = new THREE.AmbientLight('#ffffff', 1.1);
   private readonly sun = new THREE.DirectionalLight('#ffffff', 1.6);
   private readonly scenes = new Map<string, MapScene>();
+  private readonly messageWindow: MessageWindow;
 
-  constructor(canvasParent: HTMLElement, tex: Textures) {
+  constructor(canvasParent: HTMLElement, tex: Textures, font: BitmapFont) {
     this.tex = tex;
+    this.messageWindow = new MessageWindow(screenWidth, screenHeight, font);
     this.renderer = new THREE.WebGLRenderer({ antialias: false });
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(screenWidth, screenHeight, false);
-    canvasParent.appendChild(this.renderer.domElement);
+    const screen = document.createElement('div');
+    screen.id = 'screen';
+    screen.append(this.renderer.domElement, this.messageWindow.canvas);
+    canvasParent.appendChild(screen);
+  }
+
+  resize(cssScale: number, pixelRatio: number): void {
+    this.renderer.domElement.style.width = `${screenWidth * cssScale}px`;
+    this.renderer.domElement.style.height = `${screenHeight * cssScale}px`;
+    this.messageWindow.resize(cssScale, pixelRatio);
   }
 
   private sceneFor(game: Game): MapScene {
@@ -67,5 +80,7 @@ export class WorldRenderer {
     s.lampHead.color.copy(lampOff).lerp(lampOn, night);
 
     this.renderer.render(s.scene, this.camera);
+
+    this.messageWindow.update(game.message, Math.floor(game.ticks / 30) % 2 === 0);
   }
 }

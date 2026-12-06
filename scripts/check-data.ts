@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { mapDesigns } from '../content/maps/index.ts';
+import { messages } from '../content/messages.ts';
 import { prefabs } from '../content/prefabs.ts';
 import { scenes } from '../content/scenes.ts';
 import { newGameState } from '../content/start.ts';
@@ -6,7 +8,8 @@ import { generateMap } from '../src/game/map/generate.ts';
 import { MapQuery } from '../src/game/map/query.ts';
 import { parseSave } from '../src/game/save.ts';
 import type { GameState } from '../src/game/state.ts';
-import { dirStep, type Point } from '../src/game/types.ts';
+import { dirs, dirStep, type Point } from '../src/game/types.ts';
+import { pageIssues } from './text-issues.ts';
 
 const errors: string[] = [];
 const report = (message: string): void => {
@@ -53,6 +56,7 @@ for (const scene of scenes) {
   if (sceneIds.has(scene.id)) report(`場面 "${scene.id}" が重複している`);
   sceneIds.add(scene.id);
   checkState(`場面 "${scene.id}"`, scene.state);
+  if (scene.message !== undefined && !messages[scene.message]) report(`場面 "${scene.id}": 文章 "${scene.message}" が存在しない`);
 }
 
 for (const map of maps.values()) {
@@ -86,6 +90,33 @@ for (const map of maps.values()) {
   }
 }
 
+for (const map of maps.values()) {
+  for (const sign of map.map.signs) {
+    const label = `${map.map.id}: 看板 ${fmt(sign.at)}`;
+    if (!messages[sign.message]) report(`${label} の文章 "${sign.message}" が存在しない`);
+    const readable = dirs.some((d) => {
+      const [dx, dy] = dirStep[d];
+      return map.isWalkable(sign.at[0] - dx, sign.at[1] - dy);
+    });
+    if (!readable) report(`${label} の上下左右がすべて歩けず、読めない`);
+  }
+}
+
+const glyphs: unknown = JSON.parse(readFileSync('assets/fonts/glyphs.json', 'utf8'));
+const glyphChars = new Set(typeof glyphs === 'object' && glyphs !== null && 'chars' in glyphs && typeof glyphs.chars === 'string' ? glyphs.chars : '');
+if (glyphChars.size === 0) report('文字の画像（assets/fonts/glyphs.json）が読めない（pnpm fonts:build で作り直す）');
+
+let pageCount = 0;
+for (const [id, pages] of Object.entries(messages)) {
+  if (pages.length === 0) report(`文章 "${id}" にページがない`);
+  pages.forEach((page, i) => {
+    pageCount++;
+    const missing = [...new Set(page)].filter((c) => c !== '\n' && !glyphChars.has(c));
+    if (missing.length > 0) report(`文章 "${id}" ${i + 1}ページ目: 文字「${missing.join('')}」の画像がない（別の文字に変える。フォントにある文字なら pnpm fonts:build で作り直す）`);
+    for (const issue of pageIssues(page)) report(`文章 "${id}" ${i + 1}ページ目: ${issue}（言い回しを変えるか、改行やページの区切りを入れて直す）`);
+  });
+}
+
 const visited = new Set<string>([newGameState.mapId]);
 const queue = [newGameState.mapId];
 while (queue.length > 0) {
@@ -107,4 +138,4 @@ if (errors.length > 0) {
   for (const e of errors) console.error(`- ${e}`);
   process.exit(1);
 }
-console.log(`データ検査: 問題なし（マップ ${maps.size}、出入口 ${[...maps.values()].reduce((n, m) => n + m.map.doors.length, 0)}、場面 ${scenes.length}）`);
+console.log(`データ検査: 問題なし（マップ ${maps.size}、出入口 ${[...maps.values()].reduce((n, m) => n + m.map.doors.length, 0)}、場面 ${scenes.length}、文章 ${pageCount}ページ）`);
