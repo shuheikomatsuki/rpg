@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import type { DebugApi } from '../../src/debug/index.ts';
+import type { DebugApi, DebugKey } from '../../src/debug/index.ts';
 import type { Dir } from '../../src/game/types.ts';
 
 export type GameSnapshot = ReturnType<DebugApi['state']>;
@@ -24,8 +24,8 @@ export async function walk(page: Page, dir: Dir, cells: number): Promise<GameSna
   return state(page);
 }
 
-export async function press(page: Page): Promise<GameSnapshot> {
-  await page.evaluate(() => window.__game?.press());
+export async function press(page: Page, key: DebugKey = 'confirm'): Promise<GameSnapshot> {
+  await page.evaluate((k) => window.__game?.press(k), key);
   return state(page);
 }
 

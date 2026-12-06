@@ -1,5 +1,5 @@
 import type { Point } from '../types.ts';
-import type { Door, GameMap, Sign, Terrain } from './types.ts';
+import type { Door, GameMap, Npc, Sign, Terrain } from './types.ts';
 
 const blockingTerrain: ReadonlySet<Terrain> = new Set<Terrain>(['water', 'wall']);
 
@@ -12,6 +12,7 @@ export class MapQuery {
     this.map = map;
     this.blocked = map.terrain.map((t) => blockingTerrain.has(t));
     for (const p of map.props) this.blocked[this.index(p.at[0], p.at[1])] = true;
+    for (const n of map.npcs) this.blocked[this.index(n.at[0], n.at[1])] = true;
     for (const b of map.buildings) {
       for (let y = b.at[1]; y < b.at[1] + b.size[1]; y++) {
         for (let x = b.at[0]; x < b.at[0] + b.size[0]; x++) this.blocked[this.index(x, y)] = true;
@@ -38,6 +39,10 @@ export class MapQuery {
 
   signAt(x: number, y: number): Sign | undefined {
     return this.map.signs.find((s) => s.at[0] === x && s.at[1] === y);
+  }
+
+  npcAt(x: number, y: number): Npc | undefined {
+    return this.map.npcs.find((n) => n.at[0] === x && n.at[1] === y);
   }
 
   doorAt(x: number, y: number): Door | undefined {

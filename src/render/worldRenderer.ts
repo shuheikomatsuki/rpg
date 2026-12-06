@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type { Game } from '../game/game.ts';
 import type { BitmapFont } from './bitmapFont.ts';
 import { MapScene } from './mapScene.ts';
-import { MessageWindow } from './messageWindow.ts';
-import type { Textures } from './textures.ts';
+import { UiRenderer } from './ui/uiRenderer.ts';
+import { characterTexture, type Textures } from './textures.ts';
 
 export const screenWidth = 320;
 export const screenHeight = 240;
@@ -25,24 +25,24 @@ export class WorldRenderer {
   private readonly ambient = new THREE.AmbientLight('#ffffff', 1.1);
   private readonly sun = new THREE.DirectionalLight('#ffffff', 1.6);
   private readonly scenes = new Map<string, MapScene>();
-  private readonly messageWindow: MessageWindow;
+  private readonly ui: UiRenderer;
 
   constructor(canvasParent: HTMLElement, tex: Textures, font: BitmapFont) {
     this.tex = tex;
-    this.messageWindow = new MessageWindow(screenWidth, screenHeight, font);
+    this.ui = new UiRenderer(screenWidth, screenHeight, font);
     this.renderer = new THREE.WebGLRenderer({ antialias: false });
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(screenWidth, screenHeight, false);
     const screen = document.createElement('div');
     screen.id = 'screen';
-    screen.append(this.renderer.domElement, this.messageWindow.canvas);
+    screen.append(this.renderer.domElement, this.ui.canvas);
     canvasParent.appendChild(screen);
   }
 
   resize(cssScale: number, pixelRatio: number): void {
     this.renderer.domElement.style.width = `${screenWidth * cssScale}px`;
     this.renderer.domElement.style.height = `${screenHeight * cssScale}px`;
-    this.messageWindow.resize(cssScale, pixelRatio);
+    this.ui.resize(cssScale, pixelRatio);
   }
 
   private sceneFor(game: Game): MapScene {
@@ -61,7 +61,11 @@ export class WorldRenderer {
     const px = view.x + 0.5;
     const pz = view.y + 0.5;
     s.player.position.set(px, 0, pz);
-    s.player.material.map = this.tex.character[view.facing][view.walkPhase] ?? null;
+    s.player.material.map = characterTexture(this.tex, 'hero', view.facing, view.walkPhase);
+    for (const npc of game.map.map.npcs) {
+      const sprite = s.npcs.get(npc.id);
+      if (sprite) sprite.material.map = characterTexture(this.tex, npc.look, game.npcFacingOf(npc.id) ?? npc.facing, 0);
+    }
 
     const target = new THREE.Vector3(px, 0, pz - 0.5);
     this.camera.position.set(px, 19, pz + 15.5);
@@ -81,6 +85,6 @@ export class WorldRenderer {
 
     this.renderer.render(s.scene, this.camera);
 
-    this.messageWindow.update(game.message, Math.floor(game.ticks / 30) % 2 === 0);
+    this.ui.render(game.ui(), Math.floor(game.ticks / 30) % 2 === 0);
   }
 }

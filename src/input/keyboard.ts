@@ -1,4 +1,4 @@
-import type { InputFrame } from '../game/game.ts';
+import type { InputFrame } from '../game/input.ts';
 import type { Dir } from '../game/types.ts';
 
 const keyDirs: Readonly<Record<string, Dir>> = {
@@ -13,21 +13,30 @@ const keyDirs: Readonly<Record<string, Dir>> = {
 };
 
 const confirmKeys: ReadonlySet<string> = new Set(['Enter', 'Space', 'KeyZ']);
+const cancelKeys: ReadonlySet<string> = new Set(['Escape', 'KeyX', 'Backspace']);
 
 export class Keyboard {
   private readonly held: Dir[] = [];
-  private presses = 0;
+  private readonly presses: Dir[] = [];
+  private confirms = 0;
+  private cancels = 0;
 
   constructor(target: Window) {
     target.addEventListener('keydown', (e) => {
       if (confirmKeys.has(e.code)) {
         e.preventDefault();
-        if (!e.repeat) this.presses++;
+        if (!e.repeat) this.confirms++;
+        return;
+      }
+      if (cancelKeys.has(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) this.cancels++;
         return;
       }
       const d = keyDirs[e.code];
       if (!d) return;
       e.preventDefault();
+      this.presses.push(d);
       if (!this.held.includes(d)) this.held.push(d);
     });
     target.addEventListener('keyup', (e) => {
@@ -42,8 +51,10 @@ export class Keyboard {
   }
 
   frame(): InputFrame {
-    const confirm = this.presses > 0;
-    if (confirm) this.presses--;
-    return { dir: this.held[this.held.length - 1] ?? null, confirm };
+    const confirm = this.confirms > 0;
+    if (confirm) this.confirms--;
+    const cancel = this.cancels > 0;
+    if (cancel) this.cancels--;
+    return { dir: this.held[this.held.length - 1] ?? null, press: this.presses.shift() ?? null, confirm, cancel };
   }
 }

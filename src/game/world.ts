@@ -4,13 +4,23 @@ import { MapQuery } from './map/query.ts';
 
 export type Messages = Readonly<Record<string, readonly string[]>>;
 
+export interface GameContent {
+  readonly designs: readonly MapDesign[];
+  readonly prefabs: Readonly<Record<string, BuildingPrefab>>;
+  readonly messages: Messages;
+}
+
 export class World {
   private readonly maps: Map<string, MapQuery>;
-  readonly messages: Messages;
+  readonly content: GameContent;
 
-  constructor(designs: readonly MapDesign[], prefabs: Readonly<Record<string, BuildingPrefab>>, messages: Messages) {
-    this.messages = messages;
-    this.maps = new Map(designs.map((d) => [d.id, new MapQuery(generateMap(d, prefabs))]));
+  constructor(content: GameContent) {
+    this.content = content;
+    this.maps = new Map(content.designs.map((d) => [d.id, new MapQuery(generateMap(d, content.prefabs))]));
+  }
+
+  get messages(): Messages {
+    return this.content.messages;
   }
 
   has(id: string): boolean {

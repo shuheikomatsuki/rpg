@@ -4,5 +4,5 @@ import { messages } from './messages.ts';
 import { prefabs } from './prefabs.ts';
 
 export function createWorld(): World {
-  return new World(mapDesigns, prefabs, messages);
+  return new World({ designs: mapDesigns, prefabs, messages });
 }

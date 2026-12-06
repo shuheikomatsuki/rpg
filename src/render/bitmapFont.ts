@@ -1,3 +1,6 @@
+import { charWidth } from '../game/text/layout.ts';
+import type { PixelBuffer, Rgb } from './ui/pixelBuffer.ts';
+
 export class BitmapFont {
   readonly size: number;
   private readonly bits: Uint8Array;
@@ -24,25 +27,28 @@ export class BitmapFont {
     return this.index.has(c);
   }
 
-  draw(image: ImageData, c: string, x: number, y: number): void {
+  draw(target: PixelBuffer, c: string, x: number, y: number, color: Rgb): void {
     const glyph = this.index.get(c);
     if (glyph === undefined) return;
     const rowBytes = Math.ceil(this.size / 8);
     const base = glyph * this.size * rowBytes;
     for (let row = 0; row < this.size; row++) {
-      const py = y + row;
-      if (py < 0 || py >= image.height) continue;
       for (let col = 0; col < this.size; col++) {
         const byte = this.bits[base + row * rowBytes + (col >> 3)] ?? 0;
-        if ((byte & (0x80 >> (col & 7))) === 0) continue;
-        const px = x + col;
-        if (px < 0 || px >= image.width) continue;
-        const i = (py * image.width + px) * 4;
-        image.data[i] = 255;
-        image.data[i + 1] = 255;
-        image.data[i + 2] = 255;
-        image.data[i + 3] = 255;
+        if ((byte & (0x80 >> (col & 7))) !== 0) target.set(x + col, y + row, color);
       }
     }
+  }
+
+  text(target: PixelBuffer, text: string, x: number, y: number, color: Rgb, limit = Infinity): number {
+    let cx = x;
+    let n = 0;
+    for (const c of text) {
+      if (n >= limit) break;
+      this.draw(target, c, cx, y, color);
+      cx += charWidth(c);
+      n++;
+    }
+    return cx - x;
   }
 }

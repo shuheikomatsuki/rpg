@@ -1,7 +1,7 @@
 import { createRandom } from '../rng.ts';
 import { dirStep, type Point } from '../types.ts';
 import type { Area, BuildingPrefab, DesignOp, MapDesign } from './design.ts';
-import type { Building, Door, GameMap, Prop, Sign, Terrain } from './types.ts';
+import type { Building, Door, GameMap, Npc, Prop, Sign, Terrain } from './types.ts';
 
 export class MapDesignError extends Error {}
 
@@ -20,6 +20,7 @@ export function generateMap(design: MapDesign, prefabs: Readonly<Record<string, 
   const buildings: Building[] = [];
   const doors: Door[] = [];
   const signs: Sign[] = [];
+  const npcs: Npc[] = [];
   const occupied = Array.from({ length: width * height }, () => false);
   const reserved = Array.from({ length: width * height }, () => false);
 
@@ -103,6 +104,12 @@ export function generateMap(design: MapDesign, prefabs: Readonly<Record<string, 
         addProp(op, op.at[0], op.at[1], 'sign');
         signs.push({ at: op.at, message: op.message });
         break;
+      case 'npc':
+        requireInBounds(op, op.at);
+        if (occupied[idx(op.at[0], op.at[1])]) fail(op, `人 "${op.id}" の位置 (${op.at[0]},${op.at[1]}) には既に建物か物がある`);
+        occupied[idx(op.at[0], op.at[1])] = true;
+        npcs.push({ id: op.id, at: op.at, facing: op.facing, look: op.look, talk: op.talk });
+        break;
       case 'scatter': {
         const rand = createRandom(op.seed);
         for (const [x, y] of cellsOf(op.area)) {
@@ -126,5 +133,5 @@ export function generateMap(design: MapDesign, prefabs: Readonly<Record<string, 
     }
   }
 
-  return { id: design.id, kind: design.kind, width, height, terrain, props, buildings, doors, signs };
+  return { id: design.id, kind: design.kind, width, height, terrain, props, buildings, doors, signs, npcs };
 }

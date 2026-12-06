@@ -152,12 +152,28 @@ function door(kind: 'plaster' | 'brick'): HTMLCanvasElement {
   });
 }
 
-function characterCanvas(facing: Dir, phase: number): HTMLCanvasElement {
+interface Look {
+  readonly hair: string;
+  readonly shirt: string;
+  readonly pants: string;
+  readonly skin?: string;
+  readonly cap?: string;
+}
+
+export const looks: Readonly<Record<string, Look>> = {
+  hero: { hair: '#3a2a22', shirt: '#d64545', pants: '#3a4f8c' },
+  villager: { hair: '#6a4a2a', shirt: '#4f9a4a', pants: '#5a4a3a' },
+  elder: { hair: '#c8c8c8', shirt: '#7a5a9a', pants: '#4a4a5a' },
+  clerk: { hair: '#2a2a2a', shirt: '#f0f0e8', pants: '#3a3a3a' },
+  police: { hair: '#2a2a2a', shirt: '#2f4a8a', pants: '#1f2f5a', cap: '#1a2a5a' },
+};
+
+function characterCanvas(look: Look, facing: Dir, phase: number): HTMLCanvasElement {
   return paint(16, 16, 1, (px) => {
-    const skin = '#f5c9a0';
-    const hair = '#3a2a22';
-    const shirt = '#d64545';
-    const pants = '#3a4f8c';
+    const skin = look.skin ?? '#f5c9a0';
+    const hair = look.hair;
+    const shirt = look.shirt;
+    const pants = look.pants;
     const outline = '#1e1e28';
     rect(px, 4, 1, 8, 7, outline);
     rect(px, 5, 2, 6, 5, skin);
@@ -176,7 +192,7 @@ function characterCanvas(facing: Dir, phase: number): HTMLCanvasElement {
     const legShift = phase === 1 ? 1 : 0;
     rect(px, 5, 12, 2, 3 + (facing === 'up' || facing === 'down' ? legShift : 0), pants);
     rect(px, 9, 12, 2, 3 + (facing === 'up' || facing === 'down' ? 1 - legShift : 0), pants);
-    rect(px, 5, 15, 6, 1, 'rgba(0,0,0,0)');
+    if (look.cap) rect(px, 4, 0, 8, 2, look.cap);
   });
 }
 
@@ -222,9 +238,12 @@ export function createTiles(): Record<Terrain, HTMLCanvasElement> {
 
 export function createTextures() {
   const directions: Dir[] = ['up', 'down', 'left', 'right'];
-  const character = Object.fromEntries(
-    directions.map((d) => [d, [pixelTexture(characterCanvas(d, 0)), pixelTexture(characterCanvas(d, 1))]]),
-  ) as Record<Dir, THREE.CanvasTexture[]>;
+  const character: Record<string, Record<Dir, THREE.CanvasTexture[]>> = {};
+  for (const [name, look] of Object.entries(looks)) {
+    const set: Partial<Record<Dir, THREE.CanvasTexture[]>> = {};
+    for (const d of directions) set[d] = [pixelTexture(characterCanvas(look, d, 0)), pixelTexture(characterCanvas(look, d, 1))];
+    character[name] = { up: set.up ?? [], down: set.down ?? [], left: set.left ?? [], right: set.right ?? [] };
+  }
   return {
     tiles: createTiles(),
     roof: { red: roof('red'), blue: roof('blue'), green: roof('green') },
@@ -238,3 +257,7 @@ export function createTextures() {
 }
 
 export type Textures = ReturnType<typeof createTextures>;
+
+export function characterTexture(tex: Textures, look: string, facing: Dir, phase: number): THREE.CanvasTexture | null {
+  return tex.character[look]?.[facing][phase] ?? tex.character['hero']?.[facing][phase] ?? null;
+}

@@ -1,7 +1,7 @@
-import type { MapDesign } from '../../src/game/map/design.ts';
+import type { DesignOp, MapDesign } from '../../src/game/map/design.ts';
 import type { Point } from '../../src/game/types.ts';
 
-export function interior(id: string, size: Point, outside: { readonly map: string; readonly doorAt: Point }): MapDesign {
+export function interior(id: string, size: Point, outside: { readonly map: string; readonly doorAt: Point }, extra: readonly DesignOp[] = []): MapDesign {
   const exitX = Math.floor(size[0] / 2);
   return {
     id,
@@ -17,6 +17,7 @@ export function interior(id: string, size: Point, outside: { readonly map: strin
         approach: 'down',
         target: { map: outside.map, at: [outside.doorAt[0], outside.doorAt[1] + 1], facing: 'down' },
       },
+      ...extra,
     ],
   };
 }

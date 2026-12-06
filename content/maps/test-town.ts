@@ -19,6 +19,8 @@ export const testTown: MapDesign = {
     { op: 'building', id: 'house-c', prefab: 'house.brick', at: [19, 13], door: { map: 'house-c-inside', at: interiorEntry(houseInsideSize), facing: 'up' } },
     { op: 'sign', at: [13, 11], message: 'sign.town' },
     { op: 'sign', at: [24, 10], message: 'sign.shop' },
+    { op: 'npc', id: 'elder', at: [10, 11], facing: 'right', look: 'elder', talk: 'talk.elder' },
+    { op: 'npc', id: 'pond-villager', at: [9, 14], facing: 'left', look: 'villager', talk: 'talk.pond' },
     { op: 'props', kind: 'lamp', at: [[8, 7], [17, 7], [12, 11], [17, 11]] },
     { op: 'border', prop: 'tree' },
     { op: 'scatter', kind: 'tree', area: { at: [1, 18], size: [12, 3] }, density: 0.35, seed: 7 },
