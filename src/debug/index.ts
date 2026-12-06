@@ -23,6 +23,8 @@ export type DebugState = GameState & {
   readonly choice: ChoiceView | null;
   readonly symbols: readonly SymbolView[];
   readonly battle: BattleView | null;
+  readonly wanted: number;
+  readonly canSave: boolean;
 };
 
 export interface DebugApi {
@@ -64,7 +66,7 @@ export function installDebug(ctx: DebugContext): void {
   const api: DebugApi = {
     scenes: () => scenes.map((s) => s.id),
     loadScene,
-    state: () => ({ ...game.state, clock: formatClock(game.state.minutes), moving: game.moving, message: game.message, choice: game.choice, symbols: game.symbolViews(), battle: game.ui().battle }),
+    state: () => ({ ...game.state, clock: formatClock(game.state.minutes), moving: game.moving, message: game.message, choice: game.choice, symbols: game.symbolViews(), battle: game.ui().battle, wanted: game.wanted, canSave: game.canSave }),
     pause: () => {
       loop.paused = true;
     },

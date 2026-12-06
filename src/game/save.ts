@@ -45,6 +45,7 @@ const migrations: Readonly<Record<number, (data: Json) => Json>> = {
       respawn: { mapId: str(data, 'mapId'), x: num(player, 'x'), y: num(player, 'y'), facing: dir(player, 'facing') },
     };
   },
+  2: (data) => ({ ...data, version: 3, stolen: {} }),
 };
 
 function migrate(data: Json): Json {
@@ -75,12 +76,14 @@ export function parseSave(raw: unknown): GameState {
   if (!Array.isArray(flags) || !flags.every((f): f is string => typeof f === 'string')) throw new SaveFormatError('flags が文字列の配列ではない');
   const party = data['party'];
   if (!Array.isArray(party) || party.length === 0) throw new SaveFormatError('party が空');
-  const items = rec(data, 'items');
-  const counts: Record<string, number> = {};
-  for (const [id, n] of Object.entries(items)) {
-    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) throw new SaveFormatError(`items.${id} が個数ではない`);
-    counts[id] = n;
-  }
+  const counts = (key: string): Record<string, number> => {
+    const out: Record<string, number> = {};
+    for (const [id, n] of Object.entries(rec(data, key))) {
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) throw new SaveFormatError(`${key}.${id} が個数ではない`);
+      out[id] = n;
+    }
+    return out;
+  };
   return {
     version: saveVersion,
     mapId: str(data, 'mapId'),
@@ -91,7 +94,8 @@ export function parseSave(raw: unknown): GameState {
     flags,
     seed: num(data, 'seed'),
     party: party.map(member),
-    items: counts,
+    items: counts('items'),
     respawn: position(rec(data, 'respawn')),
+    stolen: counts('stolen'),
   };
 }

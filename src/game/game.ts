@@ -1,6 +1,6 @@
 import { Battle, type BattleCommand, type BattleEvent, type FighterInit, type Side } from './battle.ts';
 import { levelForExp, statsAt, type EncounterEntry, type EncounterTable } from './defs.ts';
-import { canHoldSymbol, FieldSymbols, type FieldSymbol, type SymbolView } from './field.ts';
+import { canHoldSymbol, FieldSymbols, policeSight, type FieldSymbol, type SymbolView } from './field.ts';
 import { nextRandom } from './rng.ts';
 import { Dialog, type ChoiceOption, type ChoiceView, type DialogStep, type MessageView } from './dialog.ts';
 import type { InputFrame } from './input.ts';
@@ -23,12 +23,16 @@ export type GameAction =
   | { readonly type: 'menu.items' }
   | { readonly type: 'menu.save' }
   | { readonly type: 'save.continue' }
-  | { readonly type: 'battle.log.attack' }
+  | { readonly type: 'battle.attack' }
   | { readonly type: 'battle.target'; readonly target: number }
-  | { readonly type: 'battle.log.defend' }
+  | { readonly type: 'battle.defend' }
   | { readonly type: 'battle.items' }
   | { readonly type: 'battle.use'; readonly item: string; readonly target: number | null }
-  | { readonly type: 'battle.log.flee' };
+  | { readonly type: 'battle.flee' }
+  | { readonly type: 'battle.surrender' }
+  | { readonly type: 'shop.buy'; readonly shop: string }
+  | { readonly type: 'shop.buy-item'; readonly item: string }
+  | { readonly type: 'shop.steal'; readonly shop: string };
 
 export interface BattleView {
   readonly enemies: readonly { readonly name: string; readonly look: string; readonly color: string; readonly alive: boolean; readonly acting: boolean }[];
@@ -36,12 +40,13 @@ export interface BattleView {
   readonly order: readonly { readonly side: Side; readonly look: string; readonly color: string }[];
 }
 
-type BattleEnding = 'won' | 'lost' | 'fled';
+type BattleEnding = 'won' | 'lost' | 'fled' | 'surrendered';
 
 interface ActiveBattle {
   readonly battle: Battle;
   readonly enemyIds: readonly string[];
   readonly symbolId: number | null;
+  readonly police: boolean;
   ending: BattleEnding | null;
 }
 
@@ -50,6 +55,12 @@ const respawnIntervalTicks = 600;
 const spawnMinDistance = 6;
 const weakLevelGap = 5;
 const enemyLetters = 'ＡＢＣＤＥＦＧＨ';
+const maxWanted = 3;
+const lostSightTicks = 600;
+const witnessRange = 6;
+const stealChance = { alone: 0.6, witnessed: 0.3 };
+const finePerStar = 100;
+const releaseMinutes = 7 * 60;
 
 export interface MemberView {
   readonly id: string;
@@ -77,6 +88,7 @@ export interface UiView {
   readonly message: MessageView | null;
   readonly choice: ChoiceView | null;
   readonly battle: BattleView | null;
+  readonly wanted: number;
 }
 
 interface Movement {
@@ -100,6 +112,8 @@ export class Game {
   private active: ActiveBattle | null = null;
   private calmTicks = 0;
   private respawnTicks = 0;
+  private wantedLevel = 0;
+  private unseenTicks = 0;
 
   constructor(world: World, state: GameState, store: SaveStore = memoryStore()) {
     this.world = world;
@@ -137,7 +151,18 @@ export class Game {
   }
 
   get canSave(): boolean {
-    return this.active === null;
+    return this.active === null && this.wantedLevel === 0;
+  }
+
+  get wanted(): number {
+    return this.wantedLevel;
+  }
+
+  setWanted(level: number): void {
+    this.wantedLevel = Math.max(0, Math.min(maxWanted, level));
+    this.unseenTicks = 0;
+    this.symbols.removeWhere((s) => s.kind === 'police');
+    this.adjustPolice();
   }
 
   get inBattle(): boolean {
@@ -220,7 +245,7 @@ export class Game {
   }
 
   ui(): UiView {
-    return { clock: formatClock(this.current.minutes), night: this.night >= 0.5, message: this.message, choice: this.choice, battle: this.battleView() };
+    return { clock: formatClock(this.current.minutes), night: this.night >= 0.5, message: this.message, choice: this.choice, battle: this.battleView(), wanted: this.wantedLevel };
   }
 
   npcFacingOf(id: string): Dir | undefined {
@@ -245,7 +270,11 @@ export class Game {
     this.dialog.completeTyping();
   }
 
-  load(state: GameState): void {
+  load(state: GameState, keepWanted = false): void {
+    if (!keepWanted) {
+      this.wantedLevel = 0;
+      this.unseenTicks = 0;
+    }
     this.current = state;
     this.movement = null;
     this.dialog.clear();
@@ -332,7 +361,7 @@ export class Game {
         if (saved) this.load(saved);
         break;
       }
-      case 'battle.log.attack': {
+      case 'battle.attack': {
         const targets = this.active?.battle.alive('enemy') ?? [];
         const only = targets[0];
         if (targets.length === 1 && only) {
@@ -345,7 +374,7 @@ export class Game {
       case 'battle.target':
         this.command({ type: 'attack', target: action.target });
         break;
-      case 'battle.log.defend':
+      case 'battle.defend':
         this.command({ type: 'defend' });
         break;
       case 'battle.items': {
@@ -373,13 +402,59 @@ export class Game {
         this.command({ type: 'heal', item: def.name, amount: def.heal ?? 0, target: action.target ?? battle.actor?.index ?? 0 });
         break;
       }
-      case 'battle.log.flee':
+      case 'battle.flee':
         this.command({ type: 'flee' });
         break;
+      case 'battle.surrender': {
+        const a = this.active;
+        if (!a) break;
+        a.ending = 'surrendered';
+        this.keepBattleHp(a.battle);
+        this.say('police.surrender', { name: this.leaderName() });
+        break;
+      }
+      case 'shop.buy': {
+        const options = (this.world.content.shops[action.shop]?.items ?? []).map((id): ChoiceOption<GameAction> => {
+          const def = this.world.content.items[id];
+          return { label: this.line('shop.item-line', { item: def?.name ?? id, price: def?.price ?? 0 }), action: { type: 'shop.buy-item', item: id } };
+        });
+        this.showDialog({ kind: 'choice', cancel: { type: 'none' }, options });
+        break;
+      }
+      case 'shop.buy-item': {
+        const def = this.world.content.items[action.item];
+        if (!def) break;
+        if (this.current.money < def.price) {
+          this.say('shop.no-money');
+          break;
+        }
+        this.current = { ...this.current, money: this.current.money - def.price, items: { ...this.current.items, [action.item]: (this.current.items[action.item] ?? 0) + 1 } };
+        this.say('shop.bought', { item: def.name });
+        break;
+      }
+      case 'shop.steal': {
+        const choices = this.world.content.shops[action.shop]?.items ?? [];
+        const witnessed = this.witnessed(this.map.map.npcs.find((n) => n.shop === action.shop)?.id ?? '');
+        if (this.random() >= (witnessed ? stealChance.witnessed : stealChance.alone)) {
+          this.say('shop.caught');
+          this.raiseWanted();
+          break;
+        }
+        const id = choices[Math.floor(this.random() * choices.length)];
+        const def = id === undefined ? undefined : this.world.content.items[id];
+        if (id === undefined || !def) break;
+        this.current = {
+          ...this.current,
+          items: { ...this.current.items, [id]: (this.current.items[id] ?? 0) + 1 },
+          stolen: { ...this.current.stolen, [id]: (this.current.stolen[id] ?? 0) + 1 },
+        };
+        this.say('shop.stolen', { item: def.name });
+        break;
+      }
     }
   }
 
-  startBattle(enemyIds: readonly string[], symbolId: number | null = null): void {
+  startBattle(enemyIds: readonly string[], symbolId: number | null = null, police = false): void {
     const content = this.world.content;
     const party = this.current.party.map((m): FighterInit => {
       const v = this.member(m);
@@ -395,7 +470,7 @@ export class Game {
       return { side: 'enemy', id, name, look: def.look, hp: def.hp, maxHp: def.hp, mp: 0, maxMp: 0, atk: def.atk, def: def.def, agi: def.agi };
     });
     this.movement = null;
-    this.active = { battle: new Battle([...party, ...enemies], this.random, { canFlee: true }), enemyIds, symbolId, ending: null };
+    this.active = { battle: new Battle([...party, ...enemies], this.random, { canFlee: true }), enemyIds, symbolId, police, ending: null };
     const first = content.enemies[enemyIds[0] ?? '']?.name ?? '';
     this.say(enemyIds.length > 1 ? 'battle.appear-group' : 'battle.appear', { enemy: first });
   }
@@ -466,31 +541,44 @@ export class Game {
         return;
       }
       const options: ChoiceOption<GameAction>[] = [
-        { label: this.label('label.attack'), action: { type: 'battle.log.attack' } },
-        { label: this.label('label.defend'), action: { type: 'battle.log.defend' } },
+        { label: this.label('label.attack'), action: { type: 'battle.attack' } },
+        { label: this.label('label.defend'), action: { type: 'battle.defend' } },
         { label: this.label('label.battle-items'), action: { type: 'battle.items' } },
-        { label: this.label('label.flee'), action: { type: 'battle.log.flee' } },
+        { label: this.label('label.flee'), action: { type: 'battle.flee' } },
       ];
+      if (a.police) options.push({ label: this.label('label.surrender'), action: { type: 'battle.surrender' } });
       this.showDialog({ kind: 'choice', place: 'battle', cancel: null, options });
       return;
     }
     a.ending = outcome;
     this.keepBattleHp(battle);
-    if (outcome === 'won') {
+    if (outcome === 'won' && a.police) {
+      this.say('police.beaten');
+    } else if (outcome === 'won') {
       this.say('battle.won');
       this.gainRewards(a.enemyIds);
     } else if (outcome === 'lost') {
-      this.say('battle.lost', { name: this.member(this.current.party[0] ?? { id: 'hero', level: 1, exp: 0, hpLost: 0, mpUsed: 0 }).name });
+      this.say(a.police ? 'police.arrested' : 'battle.lost', { name: this.leaderName() });
     }
+  }
+
+  private leaderName(): string {
+    const first = this.current.party[0];
+    return first ? this.member(first).name : '';
   }
 
   private finishBattle(a: ActiveBattle, ending: BattleEnding): void {
     this.active = null;
+    if (a.police && (ending === 'lost' || ending === 'surrendered')) {
+      this.arrest();
+      return;
+    }
     if (ending === 'lost') {
       this.respawn();
       return;
     }
     if (ending === 'won' && a.symbolId !== null) this.symbols.remove(a.symbolId);
+    if (ending === 'won' && a.police) this.raiseWanted();
     this.calmTicks = calmTicksAfterBattle;
   }
 
@@ -536,6 +624,78 @@ export class Game {
     this.symbols.clear();
     const max = this.map.map.encounters?.max ?? 0;
     for (let i = 0; i < max; i++) this.spawnSymbol();
+    this.adjustPolice();
+  }
+
+  private policeCount(): number {
+    return this.wantedLevel === 0 || this.map.map.kind !== 'outdoor' ? 0 : this.wantedLevel + 1;
+  }
+
+  private adjustPolice(): void {
+    const wanted = this.policeCount();
+    let police = this.symbols.all().filter((s) => s.kind === 'police');
+    if (police.length > wanted) {
+      const keep = new Set(police.slice(0, wanted).map((s) => s.id));
+      this.symbols.removeWhere((s) => s.kind === 'police' && !keep.has(s.id));
+      police = police.filter((s) => keep.has(s.id));
+    }
+    const group = this.world.content.police[Math.min(this.wantedLevel, maxWanted) - 1] ?? [];
+    const map = this.map;
+    const { x: px, y: py } = this.current.player;
+    for (let n = police.length; n < wanted; n++) {
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const x = Math.floor(this.random() * map.map.width);
+        const y = Math.floor(this.random() * map.map.height);
+        const d = Math.abs(x - px) + Math.abs(y - py);
+        if (d < 7 || d > 12 || !canHoldSymbol(map, x, y, 'police') || this.symbols.at(x, y)) continue;
+        this.symbols.add('police', group, false, x, y, 30);
+        break;
+      }
+    }
+  }
+
+  private raiseWanted(): void {
+    this.setWanted(this.wantedLevel + 1);
+  }
+
+  private tickWanted(): void {
+    if (this.wantedLevel === 0) return;
+    const { x, y } = this.current.player;
+    const seen = this.symbols.all().some((s) => s.kind === 'police' && Math.abs(s.x - x) + Math.abs(s.y - y) <= policeSight);
+    this.unseenTicks = seen ? 0 : this.unseenTicks + 1;
+    if (this.unseenTicks < lostSightTicks) return;
+    this.unseenTicks = 0;
+    this.wantedLevel--;
+    this.adjustPolice();
+    this.say(this.wantedLevel === 0 ? 'police.escaped' : 'police.lowered');
+  }
+
+  private witnessed(except: string): boolean {
+    const { x, y } = this.current.player;
+    const near = (ax: number, ay: number, range: number) => Math.abs(ax - x) + Math.abs(ay - y) <= range;
+    return this.map.map.npcs.some((n) => n.id !== except && near(n.at[0], n.at[1], witnessRange)) || this.symbols.all().some((s) => s.kind === 'police' && near(s.x, s.y, policeSight));
+  }
+
+  private offerShop(shop: string, npcId: string): void {
+    this.showDialog({
+      kind: 'choice',
+      cancel: { type: 'none' },
+      options: [
+        { label: this.label('label.buy'), action: { type: 'shop.buy', shop } },
+        { label: this.label('label.shoplift'), action: { type: 'shop.steal', shop }, crime: true, witnessed: this.witnessed(npcId) },
+        { label: this.label('label.leave'), action: { type: 'none' } },
+      ],
+    });
+  }
+
+  private arrest(): void {
+    const fine = Math.min(this.current.money, finePerStar * Math.max(1, this.wantedLevel));
+    const items: Record<string, number> = { ...this.current.items };
+    for (const [id, n] of Object.entries(this.current.stolen)) items[id] = Math.max(0, (items[id] ?? 0) - n);
+    const { mapId, x, y, facing } = this.current.respawn;
+    const party = this.current.party.map((m) => ({ ...m, hpLost: 0, mpUsed: 0 }));
+    this.load({ ...this.current, mapId, player: { x, y, facing }, money: this.current.money - fine, items, stolen: {}, party, day: this.current.day + 1, minutes: releaseMinutes });
+    this.say('police.released', { money: fine });
   }
 
   private pickEntry(entries: readonly EncounterEntry[]): EncounterEntry | undefined {
@@ -572,6 +732,8 @@ export class Game {
 
   private tickField(): boolean {
     if (this.calmTicks > 0) this.calmTicks--;
+    this.tickWanted();
+    if (this.dialog.active) return true;
     const max = this.map.map.encounters?.max ?? 0;
     if (this.symbols.count < max && ++this.respawnTicks >= respawnIntervalTicks) {
       this.respawnTicks = 0;
@@ -585,7 +747,7 @@ export class Game {
 
   private touch(s: FieldSymbol): void {
     if (!s.weak) {
-      this.startBattle(s.enemies, s.id);
+      this.startBattle(s.enemies, s.id, s.kind === 'police');
       return;
     }
     this.symbols.remove(s.id);
@@ -612,6 +774,7 @@ export class Game {
     if (npc) {
       this.npcFacing.set(npc.id, opposite[facing]);
       this.say(npc.talk);
+      if (npc.shop) this.offerShop(npc.shop, npc.id);
       return true;
     }
     const sign = map.signAt(x + dx, y + dy);
@@ -632,7 +795,11 @@ export class Game {
     const door = map.doorAt(nx, ny);
     if (door && door.approach === dir) {
       const [tx, ty] = door.target.at;
-      this.load({ ...this.current, mapId: door.target.map, player: { x: tx, y: ty, facing: door.target.facing } });
+      const entering = this.world.get(door.target.map).map.kind === 'indoor' || this.map.map.kind === 'outdoor';
+      const lowered = this.wantedLevel > 0 && entering;
+      if (lowered) this.wantedLevel--;
+      this.load({ ...this.current, mapId: door.target.map, player: { x: tx, y: ty, facing: door.target.facing } }, true);
+      if (lowered) this.say(this.wantedLevel === 0 ? 'police.escaped' : 'police.lowered');
       return;
     }
     const symbol = this.symbols.at(nx, ny);

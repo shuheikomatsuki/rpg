@@ -108,7 +108,7 @@ export function generateMap(design: MapDesign, prefabs: Readonly<Record<string, 
         requireInBounds(op, op.at);
         if (occupied[idx(op.at[0], op.at[1])]) fail(op, `人 "${op.id}" の位置 (${op.at[0]},${op.at[1]}) には既に建物か物がある`);
         occupied[idx(op.at[0], op.at[1])] = true;
-        npcs.push({ id: op.id, at: op.at, facing: op.facing, look: op.look, talk: op.talk });
+        npcs.push({ id: op.id, at: op.at, facing: op.facing, look: op.look, talk: op.talk, ...(op.shop === undefined ? {} : { shop: op.shop }) });
         break;
       case 'scatter': {
         const rand = createRandom(op.seed);

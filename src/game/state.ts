@@ -16,7 +16,7 @@ export interface Member {
 }
 
 export interface GameState {
-  readonly version: 2;
+  readonly version: 3;
   readonly mapId: string;
   readonly player: { readonly x: number; readonly y: number; readonly facing: Dir };
   readonly minutes: number;
@@ -27,7 +27,8 @@ export interface GameState {
   readonly party: readonly Member[];
   readonly items: Readonly<Record<string, number>>;
   readonly respawn: Position;
+  readonly stolen: Readonly<Record<string, number>>;
 }
 
-export const saveVersion = 2;
+export const saveVersion = 3;
 export const minutesPerDay = 24 * 60;

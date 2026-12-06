@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "mapId": "test-town",
+  "player": { "x": 20, "y": 9, "facing": "left" },
+  "minutes": 600,
+  "day": 2,
+  "money": 340,
+  "flags": [],
+  "seed": 77,
+  "party": [{ "id": "hero", "level": 3, "exp": 60, "hpLost": 5, "mpUsed": 2 }],
+  "items": { "herb": 1, "bread": 3 },
+  "respawn": { "mapId": "test-town", "x": 14, "y": 12, "facing": "down" }
+}

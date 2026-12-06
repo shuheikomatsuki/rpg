@@ -83,7 +83,7 @@ export class WorldRenderer {
         s.symbols.set(v.id, sprite);
         s.scene.add(sprite);
       }
-      sprite.material.map = symbolTexture(this.tex, v.kind, v.facing, v.walkPhase);
+      sprite.material.map = v.kind === 'police' ? characterTexture(this.tex, 'police', v.facing, v.walkPhase) : symbolTexture(this.tex, v.kind, v.facing, v.walkPhase);
       sprite.position.set(v.x + 0.5, 0, v.y + 0.5);
     }
 

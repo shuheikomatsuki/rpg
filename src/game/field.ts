@@ -2,11 +2,13 @@ import type { EncounterEntry } from './defs.ts';
 import type { MapQuery } from './map/query.ts';
 import { dirStep, type Dir } from './types.ts';
 
-export type FieldSymbolKind = EncounterEntry['symbol'];
+export type FieldSymbolKind = EncounterEntry['symbol'] | 'police';
 
 export const senseRange = 5;
 const wanderTicks = 20;
 const chaseTicks = 13;
+const policeChaseTicks = 11;
+export const policeSight = 8;
 const fleeTicks = 12;
 const dirs: readonly Dir[] = ['up', 'down', 'left', 'right'];
 
@@ -42,9 +44,10 @@ export interface SymbolTickContext {
   readonly random: () => number;
 }
 
-export function canHoldSymbol(map: MapQuery, x: number, y: number): boolean {
+export function canHoldSymbol(map: MapQuery, x: number, y: number, kind: FieldSymbolKind = 'beast'): boolean {
+  if (!map.isWalkable(x, y) || map.doorAt(x, y)) return false;
   const t = map.terrainAt(x, y);
-  return (t === 'grass' || t === 'flower') && map.isWalkable(x, y) && !map.doorAt(x, y);
+  return kind === 'police' || t === 'grass' || t === 'flower';
 }
 
 const distance = (ax: number, ay: number, bx: number, by: number) => Math.abs(ax - bx) + Math.abs(ay - by);
@@ -65,6 +68,14 @@ export class FieldSymbols {
     const s: FieldSymbol = { id: this.nextId++, kind, enemies, weak, x, y, facing: 'down', fromX: x, fromY: y, progress: 0, stepTicks: 0, wait };
     this.list.push(s);
     return s;
+  }
+
+  removeWhere(test: (s: FieldSymbol) => boolean): void {
+    this.list = this.list.filter((s) => !test(s));
+  }
+
+  all(): readonly FieldSymbol[] {
+    return this.list;
   }
 
   remove(id: number): void {
@@ -110,7 +121,7 @@ export class FieldSymbols {
   }
 
   private free(ctx: SymbolTickContext, self: FieldSymbol, x: number, y: number): boolean {
-    if (!canHoldSymbol(ctx.map, x, y)) return false;
+    if (!canHoldSymbol(ctx.map, x, y, self.kind)) return false;
     if (x === ctx.player.x && y === ctx.player.y) return false;
     return !this.list.some((o) => o !== self && ((o.x === x && o.y === y) || (o.fromX === x && o.fromY === y)));
   }
@@ -129,7 +140,8 @@ export class FieldSymbols {
   private decide(s: FieldSymbol, ctx: SymbolTickContext): boolean {
     const { player } = ctx;
     const d = distance(s.x, s.y, player.x, player.y);
-    if (!ctx.calm && d <= senseRange) {
+    const police = s.kind === 'police';
+    if (!ctx.calm && d <= (police ? policeSight : senseRange)) {
       const ranked = dirs
         .map((dir) => {
           const [dx, dy] = dirStep[dir];
@@ -143,7 +155,7 @@ export class FieldSymbols {
         }
         if (s.weak ? c.d <= d : c.d >= d) break;
         if (this.free(ctx, s, c.x, c.y)) {
-          this.move(s, c.dir, s.weak ? fleeTicks : chaseTicks);
+          this.move(s, c.dir, s.weak ? fleeTicks : police ? policeChaseTicks : chaseTicks);
           return false;
         }
       }

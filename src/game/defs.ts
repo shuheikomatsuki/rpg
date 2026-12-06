@@ -55,3 +55,7 @@ export function levelForExp(def: MemberDef, exp: number): number {
   while (level < def.levels.length && exp >= (def.levels[level]?.exp ?? Number.POSITIVE_INFINITY)) level++;
   return level;
 }
+
+export interface ShopDef {
+  readonly items: readonly string[];
+}

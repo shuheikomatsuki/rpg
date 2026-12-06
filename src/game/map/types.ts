@@ -44,6 +44,7 @@ export interface Npc {
   readonly facing: Dir;
   readonly look: string;
   readonly talk: string;
+  readonly shop?: string;
 }
 
 export interface Encounters {
