@@ -90,15 +90,12 @@ export function drawField(ctx: UiDrawContext, view: UiView): void {
 export class UiRenderer {
   readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private readonly offscreen: HTMLCanvasElement;
-  private readonly offCtx: CanvasRenderingContext2D;
   private readonly font: BitmapFont;
   private readonly baseWidth: number;
   private readonly baseHeight: number;
   private buffer = new PixelBuffer(1, 1);
   private image = new ImageData(this.buffer.data, 1, 1);
   private boxes: Rect[] = [];
-  private unit = 1;
   private drawn = '';
 
   constructor(baseWidth: number, baseHeight: number, font: BitmapFont) {
@@ -107,22 +104,19 @@ export class UiRenderer {
     this.font = font;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'overlay';
-    this.ctx = context2d(this.canvas);
-    this.offscreen = document.createElement('canvas');
-    this.offCtx = context2d(this.offscreen);
+    this.ctx = context2d(this.canvas, { willReadFrequently: true });
     this.resize(1, 1);
   }
 
   resize(cssScale: number, pixelRatio: number): void {
     const k = cssScale * pixelRatio;
-    this.unit = k * 0.75 >= 1 ? Math.floor(k * 0.75) : k * 0.75;
-    this.canvas.width = Math.round(this.baseWidth * k);
-    this.canvas.height = Math.round(this.baseHeight * k);
-    this.canvas.style.width = `${this.baseWidth * cssScale}px`;
-    this.canvas.style.height = `${this.baseHeight * cssScale}px`;
-    this.buffer = new PixelBuffer(Math.ceil(this.canvas.width / this.unit), Math.ceil(this.canvas.height / this.unit));
-    this.offscreen.width = this.buffer.width;
-    this.offscreen.height = this.buffer.height;
+    const unit = k * 0.75 >= 1 ? Math.floor(k * 0.75) : k * 0.75;
+    this.buffer = new PixelBuffer(Math.ceil(Math.round(this.baseWidth * k) / unit), Math.ceil(Math.round(this.baseHeight * k) / unit));
+    this.canvas.width = this.buffer.width;
+    this.canvas.height = this.buffer.height;
+    this.canvas.style.width = `${(this.buffer.width * unit) / pixelRatio}px`;
+    this.canvas.style.height = `${(this.buffer.height * unit) / pixelRatio}px`;
+    this.canvas.style.imageRendering = Number.isInteger(unit) ? 'pixelated' : 'auto';
     this.image = new ImageData(this.buffer.data, this.buffer.width, this.buffer.height);
     this.boxes = [];
     this.drawn = '';
@@ -136,25 +130,7 @@ export class UiRenderer {
     for (const r of this.boxes) this.buffer.erase(r);
     drawField({ buffer: this.buffer, font: this.font, blinkOn: blink }, view);
     const next = this.buffer.takeBoxes();
-    const dirty = [...this.boxes, ...next];
+    for (const r of [...this.boxes, ...next]) this.ctx.putImageData(this.image, 0, 0, r.x, r.y, r.w, r.h);
     this.boxes = next;
-    this.ctx.imageSmoothingEnabled = !Number.isInteger(this.unit);
-    for (const r of dirty) this.present(r);
-  }
-
-  private present(r: Rect): void {
-    const x = Math.max(0, r.x - 1);
-    const y = Math.max(0, r.y - 1);
-    const w = Math.min(this.buffer.width, r.x + r.w + 1) - x;
-    const h = Math.min(this.buffer.height, r.y + r.h + 1) - y;
-    if (w <= 0 || h <= 0) return;
-    this.offCtx.putImageData(this.image, 0, 0, x, y, w, h);
-    const u = this.unit;
-    const dx = Math.floor(x * u);
-    const dy = Math.floor(y * u);
-    const dw = Math.ceil((x + w) * u) - dx;
-    const dh = Math.ceil((y + h) * u) - dy;
-    this.ctx.clearRect(dx, dy, dw, dh);
-    this.ctx.drawImage(this.offscreen, x, y, w, h, x * u, y * u, w * u, h * u);
   }
 }

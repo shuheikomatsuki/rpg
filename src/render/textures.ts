@@ -13,8 +13,8 @@ function seeded(seed: number): () => number {
   };
 }
 
-export function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
-  const ctx = canvas.getContext('2d');
+export function context2d(canvas: HTMLCanvasElement, settings?: CanvasRenderingContext2DSettings): CanvasRenderingContext2D {
+  const ctx = canvas.getContext('2d', settings);
   if (!ctx) throw new Error('2D canvas を作れない');
   return ctx;
 }
