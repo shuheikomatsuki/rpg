@@ -46,6 +46,8 @@
   - 何を確かめるかは、実装からではなく docs の仕様や場面カタログから決める。テストを書いたAIとは別のAI（新しい文脈）か人間が、確かめている内容を確認する。
 - デバッグ用の機能は、Vite のモード（`import.meta.env.MODE`）で本番用のビルドから取り除く。
 - 環境は「開発（手元・AIの作業環境）」「プレビュー（確認用の公開URL）」「本番」に分ける。ステージングは作らない。デバッグ用の機能（場面カタログ、AI用の操作口など）は開発とプレビューにだけ入れ、本番には入れない。
+- プレビューは GitHub Pages（https://shuheikomatsuki.github.io/rpg/ ）に置く。main に取り込むたびに自動で更新される。URL を知っていれば誰でも見られる。場面の指定（`?scene=`、`?time=`）も使える。本番の公開先は、ある程度完成してから Cloudflare Pages などを検討する。
+- どこに置いても動くよう、ビルドの中のファイルは相対パスで参照する（`vite.config.ts` の `base: './'`）。
 - 検証の自動実行:
 
 | タイミング | 実行する検証 | 仕組み |
@@ -166,6 +168,7 @@
 | `.githooks/pre-push` | プッシュ前に `.env` 系のファイルの混入確認と速い検証。`pnpm install` 時に有効になる |
 | `.github/workflows/ci.yml` | main へのプッシュとプルリクエストで全部の検証。結果の要約と成果物を残す。`docs/`・`prototypes/`・直下の `.md` だけの変更では重い検証を省く |
 | `.github/workflows/audit.yml` | 毎週、依存パッケージの脆弱性を確認 |
+| `.github/workflows/preview.yml` | main へのプッシュで、プレビュー用ビルドを GitHub Pages に置く（本番ではない） |
 | `.github/dependabot.yml` | 依存パッケージと GitHub Actions の更新提案（公開から7日待つ） |
 | `.claude/settings.json` | Claude Code に禁止する操作（版の印、公開用処理の起動、公開先への直接の公開） |
 
@@ -175,6 +178,6 @@
 
 ## 未決定事項
 
-- 公開先（ホスティング）
+- 本番の公開先（ホスティング）。プレビューは GitHub Pages に決まった
 - サーバー保存の実現方法（[save.md](save.md)）
 - 品質検証の仕組み（[open-questions.md](open-questions.md) P-03）
