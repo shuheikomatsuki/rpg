@@ -133,5 +133,5 @@ export function generateMap(design: MapDesign, prefabs: Readonly<Record<string, 
     }
   }
 
-  return { id: design.id, kind: design.kind, width, height, terrain, props, buildings, doors, signs, npcs };
+  return { id: design.id, kind: design.kind, width, height, terrain, props, buildings, doors, signs, npcs, encounters: design.encounters ?? null };
 }

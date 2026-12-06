@@ -22,6 +22,8 @@ export const testTown: MapDesign = {
     { op: 'npc', id: 'elder', at: [10, 11], facing: 'right', look: 'elder', talk: 'talk.elder' },
     { op: 'npc', id: 'pond-villager', at: [9, 14], facing: 'left', look: 'villager', talk: 'talk.pond' },
     { op: 'props', kind: 'lamp', at: [[8, 7], [17, 7], [12, 11], [17, 11]] },
+    { op: 'exit', id: 'to-field-a', at: [29, 8], approach: 'right', target: { map: 'test-field', at: [1, 8], facing: 'right' } },
+    { op: 'exit', id: 'to-field-b', at: [29, 9], approach: 'right', target: { map: 'test-field', at: [1, 9], facing: 'right' } },
     { op: 'border', prop: 'tree' },
     { op: 'scatter', kind: 'tree', area: { at: [1, 18], size: [12, 3] }, density: 0.35, seed: 7 },
     { op: 'scatter', kind: 'tree', area: { at: [26, 11], size: [3, 10] }, density: 0.4, seed: 8 },

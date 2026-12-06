@@ -1,5 +1,5 @@
 import type { Dir, Point } from '../types.ts';
-import type { DoorTarget, PropKind, RoofColor, Terrain, WallMaterial } from './types.ts';
+import type { DoorTarget, Encounters, PropKind, RoofColor, Terrain, WallMaterial } from './types.ts';
 
 export interface Area {
   readonly at: Point;
@@ -31,5 +31,6 @@ export interface MapDesign {
   readonly kind: 'outdoor' | 'indoor';
   readonly size: Point;
   readonly base: Terrain;
+  readonly encounters?: Encounters;
   readonly ops: readonly DesignOp[];
 }

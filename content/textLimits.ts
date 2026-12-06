@@ -1,6 +1,6 @@
 export const placeholderSamples: Readonly<Record<string, string>> = {
   name: 'ＷＷＷＷＷＷ',
-  enemy: 'ＷＷＷＷＷＷＷＷ',
+  enemy: 'ＷＷＷＷＷＷＷＷＷ',
   item: 'ＷＷＷＷＷＷＷＷ',
   level: '99',
   hp: '999',

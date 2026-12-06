@@ -14,7 +14,7 @@ export type DialogStep<A> =
   | { readonly kind: 'text'; readonly pages: readonly string[] }
   | { readonly kind: 'choice'; readonly options: readonly ChoiceOption<A>[]; readonly cancel: A | null; readonly place?: ChoicePlace };
 
-export type ChoicePlace = 'answer' | 'menu';
+export type ChoicePlace = 'answer' | 'menu' | 'battle';
 
 export interface MessageView {
   readonly page: number;

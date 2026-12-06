@@ -28,6 +28,7 @@ export class MapScene {
   readonly lampHead: THREE.MeshBasicMaterial;
   readonly player: THREE.Sprite;
   readonly npcs = new Map<string, THREE.Sprite>();
+  readonly symbols = new Map<number, THREE.Sprite>();
 
   constructor(query: MapQuery, tex: Textures) {
     const map = query.map;

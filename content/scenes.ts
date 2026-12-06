@@ -1,4 +1,5 @@
 import type { Game } from '../src/game/game.ts';
+import { noInput } from '../src/game/input.ts';
 import type { GameState } from '../src/game/state.ts';
 import { newGameState } from './start.ts';
 
@@ -14,6 +15,19 @@ const reading = (id: string) => (game: Game) => {
   game.completeTyping();
 };
 
+const battle = (enemies: readonly string[], toCommands: boolean) => (game: Game) => {
+  game.startBattle(enemies);
+  game.completeTyping();
+  if (!toCommands) return;
+  for (let i = 0; i < 20 && !game.choice; i++) {
+    game.completeTyping();
+    game.tick({ ...noInput, confirm: true });
+    game.tick(noInput);
+  }
+};
+
+const field = { ...newGameState, mapId: 'test-field', player: { x: 2, y: 9, facing: 'right' } } satisfies GameState;
+
 export const scenes: readonly Scene[] = [
   { id: 'town-day', title: 'テスト用の町・昼', state: newGameState },
   { id: 'town-dusk', title: 'テスト用の町・夕方', state: { ...newGameState, minutes: 18 * 60 } },
@@ -26,6 +40,18 @@ export const scenes: readonly Scene[] = [
     game.perform({ type: 'menu.party' });
     game.completeTyping();
   } },
+  { id: 'field-day', title: '野原・昼（敵のシンボル）', state: field },
+  { id: 'field-night', title: '野原・夜（敵のシンボル）', state: { ...field, minutes: 21 * 60 } },
+  { id: 'field-strong', title: '野原・レベル10（弱い敵は逃げる）', state: { ...field, party: [{ id: 'hero', level: 10, exp: 950, hpLost: 0, mpUsed: 0 }] } },
+  { id: 'field-weak-nearby', title: '野原・弱い敵がすぐ近くにいる', state: { ...field, player: { x: 13, y: 10, facing: 'right' }, party: [{ id: 'hero', level: 10, exp: 950, hpLost: 0, mpUsed: 0 }] }, setup: (game) => {
+    game.replaceSymbols([{ entry: { symbol: 'beast', enemies: ['big-rat'], weight: 1 }, at: [15, 10] }]);
+  } },
+  { id: 'field-enemy-nearby', title: '野原・敵がすぐ近くにいる', state: { ...field, player: { x: 13, y: 10, facing: 'right' } }, setup: (game) => {
+    game.replaceSymbols([{ entry: { symbol: 'beast', enemies: ['stray-dog'], weight: 1 }, at: [17, 10] }]);
+  } },
+  { id: 'battle-appear', title: '戦闘・敵があらわれた', state: field, setup: battle(['big-rat', 'big-rat'], false) },
+  { id: 'battle-command', title: '戦闘・コマンドを選ぶ', state: field, setup: battle(['stray-dog', 'broken-drone', 'thug'], true) },
+  { id: 'battle-night', title: '戦闘・夜', state: { ...field, minutes: 21 * 60 }, setup: battle(['night-bat', 'night-bat'], true) },
   { id: 'house-a-inside', title: '民家Aの中', state: { ...newGameState, mapId: 'house-a-inside', player: { x: 4, y: 5, facing: 'up' } } },
   { id: 'shop-inside', title: '店の中', state: { ...newGameState, mapId: 'shop-inside', player: { x: 6, y: 6, facing: 'up' } } },
 ];

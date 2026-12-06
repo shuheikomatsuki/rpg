@@ -46,6 +46,11 @@ export interface Npc {
   readonly talk: string;
 }
 
+export interface Encounters {
+  readonly table: string;
+  readonly max: number;
+}
+
 export interface GameMap {
   readonly id: string;
   readonly kind: 'outdoor' | 'indoor';
@@ -57,4 +62,5 @@ export interface GameMap {
   readonly doors: readonly Door[];
   readonly signs: readonly Sign[];
   readonly npcs: readonly Npc[];
+  readonly encounters: Encounters | null;
 }

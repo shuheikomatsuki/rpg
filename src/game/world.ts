@@ -1,4 +1,4 @@
-import type { ItemDef, MemberDef } from './defs.ts';
+import type { EncounterTable, EnemyDef, ItemDef, MemberDef } from './defs.ts';
 import type { BuildingPrefab, MapDesign } from './map/design.ts';
 import { generateMap } from './map/generate.ts';
 import { MapQuery } from './map/query.ts';
@@ -11,6 +11,8 @@ export interface GameContent {
   readonly messages: Messages;
   readonly items: Readonly<Record<string, ItemDef>>;
   readonly members: Readonly<Record<string, MemberDef>>;
+  readonly enemies: Readonly<Record<string, EnemyDef>>;
+  readonly encounters: Readonly<Record<string, EncounterTable>>;
 }
 
 export class World {

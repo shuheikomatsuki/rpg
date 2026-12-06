@@ -1,5 +1,5 @@
 import type { ChoiceView, MessageView } from '../../game/dialog.ts';
-import type { UiView } from '../../game/game.ts';
+import type { BattleView, UiView } from '../../game/game.ts';
 import { messageLines, messageWidth, textWidth } from '../../game/text/layout.ts';
 import type { BitmapFont } from '../bitmapFont.ts';
 import { context2d } from '../textures.ts';
@@ -72,15 +72,137 @@ function drawClock(ctx: UiDrawContext, clock: string, night: boolean): void {
   font.text(buffer, clock, x + 20, margin + 5, colors.text);
 }
 
+const enemyArt: Readonly<Record<string, readonly string[]>> = {
+  beast: [
+    '................',
+    '..oo......oo....',
+    '..olo....olo....',
+    '..obbooooobbo...',
+    '..obbbbbbbbbo...',
+    '.obbebbbbebbbo..',
+    '.obbbbbbbbbbbo..',
+    '.obbbwwwwbbbbooo',
+    '..obbbbbbbbbbbbo',
+    '...oobbbbbbbbbbo',
+    '....obbllbbbbbo.',
+    '....obbbbbbbbbo.',
+    '....obooboooobo.',
+    '....obo.obo.obo.',
+    '....ooo.ooo.ooo.',
+    '................',
+  ],
+  humanoid: [
+    '.....oooooo.....',
+    '....obbbbbbo....',
+    '....obebbebo....',
+    '....obbbbbbo....',
+    '....obbwwbbo....',
+    '.....oobboo.....',
+    '...oollllllloo..',
+    '..obllllllllllo.',
+    '..obolllllllobo.',
+    '..obolllllllobo.',
+    '..ooollllllloo..',
+    '....obbooobbo...',
+    '....obbo.obbo...',
+    '....obbo.obbo...',
+    '...ooooo.ooooo..',
+    '................',
+  ],
+  machine: [
+    '.......oo.......',
+    '.......oo.......',
+    '......oeeo......',
+    '...oooooooooo...',
+    '..obbbbbbbbbbo..',
+    '..obllllllllbo..',
+    '..oblooeeoolbo..',
+    '..oblooeeoolbo..',
+    '..obllllllllbo..',
+    '..obbbbbbbbbbo..',
+    '...oooooooooo...',
+    '.oo..o....o..oo.',
+    'obbo.o....o.obbo',
+    '.oo..oo..oo..oo.',
+    '................',
+    '................',
+  ],
+};
+
+const smallArt: Readonly<Record<string, readonly string[]>> = {
+  party: ['..hhhh..', '.hhhhhh.', '.hssssh.', '.skssks.', '.ssssss.', '..ssss..', '.cccccc.', '.cccccc.'],
+  enemy: ['........', '.oooooo.', 'obbbbbbo', 'obebbebo', 'obbbbbbo', 'obbwwbbo', '.oooooo.', '........'],
+};
+
+function hexColor(hex: string): Rgb {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function shade(c: Rgb, k: number): Rgb {
+  return [Math.round(c[0] * k), Math.round(c[1] * k), Math.round(c[2] * k)];
+}
+
+function enemyPalette(color: string): Record<string, Rgb> {
+  const base = hexColor(color);
+  return { o: [24, 18, 30], b: base, l: shade(base, 1.25), e: [255, 230, 90], w: [240, 240, 240] };
+}
+
+function drawBattle(ctx: UiDrawContext, view: BattleView, night: boolean): void {
+  const { buffer, font } = ctx;
+  const groundY = Math.round(buffer.height * 0.62);
+  buffer.fill(0, 0, buffer.width, groundY, night ? [10, 14, 34] : [52, 92, 140]);
+  buffer.fill(0, groundY, buffer.width, buffer.height - groundY, night ? [22, 34, 24] : [54, 96, 50]);
+  buffer.mark({ x: 0, y: 0, w: buffer.width, h: buffer.height });
+
+  const boxW = 104;
+  view.party.forEach((m, i) => {
+    const x = margin + i * (boxW + 4);
+    buffer.frame(x, margin, boxW, 70, colors.window, m.acting ? colors.gold : colors.border);
+    font.text(buffer, m.name, x + 10, margin + 6, colors.text);
+    font.text(buffer, `HP ${m.hp}`, x + 10, margin + 26, m.hp * 4 <= m.maxHp ? colors.crime : colors.text);
+    font.text(buffer, `MP ${m.mp}`, x + 10, margin + 46, colors.text);
+  });
+
+  if (view.order.length > 0) {
+    const w = view.order.length * 18 + 14;
+    const x = buffer.width - margin - w;
+    buffer.frame(x, margin, w, 30, colors.window, colors.border);
+    view.order.forEach((o, i) => {
+      const ix = x + 8 + i * 18;
+      const palette: Record<string, Rgb> = o.side === 'party'
+        ? { h: [58, 42, 34], s: [245, 201, 160], k: [30, 30, 40], c: [214, 69, 69] }
+        : enemyPalette(o.color);
+      buffer.sprite(smallArt[o.side] ?? [], ix + 1, margin + 9, palette);
+      if (i === 0) buffer.fill(ix, margin + 19, 10, 1, colors.gold);
+    });
+  }
+
+  const alive = view.enemies.filter((e) => e.alive);
+  const size = 48;
+  const gap = 16;
+  const total = alive.length * size + Math.max(0, alive.length - 1) * gap;
+  const top = Math.round(groundY - size - 4);
+  alive.forEach((e, i) => {
+    const x = Math.round((buffer.width - total) / 2) + i * (size + gap);
+    const lift = e.acting && ctx.blinkOn ? -2 : 0;
+    buffer.scaledSprite(enemyArt[e.look] ?? [], x, top + lift, 3, enemyPalette(e.color));
+  });
+}
+
 export function messageTop(buffer: PixelBuffer): number {
   return buffer.height - margin - messageBox.h;
 }
 
 export function drawField(ctx: UiDrawContext, view: UiView): void {
-  drawClock(ctx, view.clock, view.night);
+  if (view.battle) drawBattle(ctx, view.battle, view.night);
+  else drawClock(ctx, view.clock, view.night);
   const top = messageTop(ctx.buffer);
   if (view.message) drawMessage(ctx, view.message, top);
-  if (view.choice?.place === 'menu') {
+  if (view.choice?.place === 'battle') {
+    const left = Math.round((ctx.buffer.width - messageBox.w) / 2);
+    drawChoices(ctx, view.choice, (_w, h) => [left, view.message ? top - h - 2 : top]);
+  } else if (view.choice?.place === 'menu') {
     drawChoices(ctx, view.choice, () => [margin, margin]);
   } else if (view.choice) {
     const right = Math.round((ctx.buffer.width + messageBox.w) / 2);
@@ -125,7 +247,7 @@ export class UiRenderer {
   }
 
   render(view: UiView, blinkOn: boolean): void {
-    const blink = view.message?.more === true && blinkOn;
+    const blink = (view.message?.more === true || view.battle?.enemies.some((e) => e.acting) === true) && blinkOn;
     const key = `${JSON.stringify(view)}:${blink}:${this.canvas.width}`;
     if (key === this.drawn) return;
     this.drawn = key;

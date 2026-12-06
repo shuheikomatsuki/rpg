@@ -196,6 +196,57 @@ function characterCanvas(look: Look, facing: Dir, phase: number): HTMLCanvasElem
   });
 }
 
+export const symbolKinds = ['beast', 'humanoid', 'machine'] as const;
+export type SymbolLook = (typeof symbolKinds)[number];
+
+function symbolCanvas(kind: SymbolLook, facing: Dir, phase: number): HTMLCanvasElement {
+  return paint(16, 16, 1, (px) => {
+    const flip = facing === 'left';
+    const p: Pixel = (x, y, c) => px(flip ? 15 - x : x, y, c);
+    const shadow = '#1c1424';
+    const body = '#3a2c48';
+    const eye = '#ff5a5a';
+    if (kind === 'beast') {
+      rect(p, 2, 6, 11, 6, shadow);
+      rect(p, 3, 7, 9, 4, body);
+      rect(p, 10, 3, 5, 5, shadow);
+      rect(p, 11, 4, 3, 3, body);
+      p(11, 2, shadow);
+      p(14, 2, shadow);
+      if (facing !== 'up') p(13, 5, eye);
+      rect(p, 0, 6, 3, 1, shadow);
+      const a = phase === 1 ? 1 : 0;
+      rect(p, 3 + a, 12, 2, 3, shadow);
+      rect(p, 9 - a, 12, 2, 3, shadow);
+      return;
+    }
+    if (kind === 'humanoid') {
+      rect(p, 5, 1, 6, 6, shadow);
+      rect(p, 6, 2, 4, 4, body);
+      if (facing !== 'up') {
+        p(7, 4, eye);
+        p(9, 4, eye);
+      }
+      rect(p, 4, 7, 8, 6, shadow);
+      rect(p, 5, 8, 6, 4, body);
+      const a = phase === 1 ? 1 : 0;
+      rect(p, 5, 13, 2, 2 + a, shadow);
+      rect(p, 9, 13, 2, 3 - a, shadow);
+      return;
+    }
+    const metal = '#5a6272';
+    const dark = '#2a2f3a';
+    rect(p, 3, 4, 10, 8, dark);
+    rect(p, 4, 5, 8, 6, metal);
+    rect(p, 7, 1, 2, 3, dark);
+    p(7, 0, '#ffd23a');
+    if (facing !== 'up') rect(p, 6, 7, 4, 2, '#ffd23a');
+    const a = phase === 1 ? 1 : 0;
+    rect(p, 2, 12 + a, 4, 2, dark);
+    rect(p, 10, 13 - a, 4, 2, dark);
+  });
+}
+
 function floor(): HTMLCanvasElement {
   return paint(16, 16, 31, (px, rand) => {
     noise(px, rand, '#b88a58', '#a87a4a', '#c89a68', 0.08);
@@ -244,7 +295,14 @@ export function createTextures() {
     for (const d of directions) set[d] = [pixelTexture(characterCanvas(look, d, 0)), pixelTexture(characterCanvas(look, d, 1))];
     character[name] = { up: set.up ?? [], down: set.down ?? [], left: set.left ?? [], right: set.right ?? [] };
   }
+  const symbol: Record<string, Record<Dir, THREE.CanvasTexture[]>> = {};
+  for (const kind of symbolKinds) {
+    const set: Partial<Record<Dir, THREE.CanvasTexture[]>> = {};
+    for (const d of directions) set[d] = [pixelTexture(symbolCanvas(kind, d, 0)), pixelTexture(symbolCanvas(kind, d, 1))];
+    symbol[kind] = { up: set.up ?? [], down: set.down ?? [], left: set.left ?? [], right: set.right ?? [] };
+  }
   return {
+    symbol,
     tiles: createTiles(),
     roof: { red: roof('red'), blue: roof('blue'), green: roof('green') },
     wall: { plaster: wall('plaster', true), brick: wall('brick', true) },
@@ -260,4 +318,8 @@ export type Textures = ReturnType<typeof createTextures>;
 
 export function characterTexture(tex: Textures, look: string, facing: Dir, phase: number): THREE.CanvasTexture | null {
   return tex.character[look]?.[facing][phase] ?? tex.character['hero']?.[facing][phase] ?? null;
+}
+
+export function symbolTexture(tex: Textures, kind: string, facing: Dir, phase: number): THREE.CanvasTexture | null {
+  return tex.symbol[kind]?.[facing][phase] ?? null;
 }
