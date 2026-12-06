@@ -66,6 +66,7 @@
 
 ## CLAUDE.md / AGENTS.md の書き方
 
+- AIエージェント向けのルールは AGENTS.md だけに書く（Codex と Antigravity は AGENTS.md を直接読む）。CLAUDE.md は AGENTS.md を読み込む1行だけにし、GEMINI.md などの別ファイルは作らない。
 - 作業ルール、技術上のルール、ドキュメントの構成だけを書く。ゲームの構想や個別の実装の詳細は書かない（それらは `docs/` に書く）。
 
 ## 相談時の姿勢
