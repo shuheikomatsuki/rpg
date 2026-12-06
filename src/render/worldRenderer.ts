@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Game } from '../game/game.ts';
+import type { BitmapFont } from './bitmapFont.ts';
 import { MapScene } from './mapScene.ts';
 import { MessageWindow } from './messageWindow.ts';
 import type { Textures } from './textures.ts';
@@ -24,10 +25,11 @@ export class WorldRenderer {
   private readonly ambient = new THREE.AmbientLight('#ffffff', 1.1);
   private readonly sun = new THREE.DirectionalLight('#ffffff', 1.6);
   private readonly scenes = new Map<string, MapScene>();
-  private readonly messageWindow = new MessageWindow(screenWidth, screenHeight);
+  private readonly messageWindow: MessageWindow;
 
-  constructor(canvasParent: HTMLElement, tex: Textures) {
+  constructor(canvasParent: HTMLElement, tex: Textures, font: BitmapFont) {
     this.tex = tex;
+    this.messageWindow = new MessageWindow(screenWidth, screenHeight, font);
     this.renderer = new THREE.WebGLRenderer({ antialias: false });
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(screenWidth, screenHeight, false);

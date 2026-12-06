@@ -1,32 +1,33 @@
 import type { MessageView } from '../game/game.ts';
-import { fontSize, messageLines, messageWidth } from '../game/text/layout.ts';
+import { charWidth, messageLines, messageWidth } from '../game/text/layout.ts';
+import type { BitmapFont } from './bitmapFont.ts';
 import { context2d } from './textures.ts';
 
-export const fontFamily = 'DotGothic16';
-
-const alphaThreshold = 128;
-
-export function fontFor(unit: number): string {
-  return `${fontSize * unit}px ${fontFamily}`;
-}
+const pad = 12;
+const lineGap = 24;
+const boxHeight = 96;
 
 export class MessageWindow {
   readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly textCanvas: HTMLCanvasElement;
   private readonly textCtx: CanvasRenderingContext2D;
+  private readonly font: BitmapFont;
   private readonly baseWidth: number;
   private readonly baseHeight: number;
   private scale = 1;
   private drawn = '';
 
-  constructor(baseWidth: number, baseHeight: number) {
+  constructor(baseWidth: number, baseHeight: number, font: BitmapFont) {
     this.baseWidth = baseWidth;
     this.baseHeight = baseHeight;
+    this.font = font;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'overlay';
     this.ctx = context2d(this.canvas);
     this.textCanvas = document.createElement('canvas');
+    this.textCanvas.width = messageWidth + pad * 2;
+    this.textCanvas.height = boxHeight;
     this.textCtx = context2d(this.textCanvas);
     this.resize(1, 1);
   }
@@ -51,10 +52,8 @@ export class MessageWindow {
 
     const k = this.scale;
     const unit = k * 0.75 >= 1 ? Math.floor(k * 0.75) : k * 0.75;
-    const pad = 12 * unit;
-    const lineGap = 24 * unit;
-    const w = Math.round(messageWidth * unit + pad * 2);
-    const h = Math.round(96 * unit);
+    const w = Math.round(this.textCanvas.width * unit);
+    const h = Math.round(boxHeight * unit);
     const x = Math.round((this.canvas.width - w) / 2);
     const y = this.canvas.height - Math.round(8 * k) - h;
     const border = Math.max(1, Math.round(k));
@@ -67,41 +66,30 @@ export class MessageWindow {
     ctx.fillRect(x + inset, y + h - inset - border, w - inset * 2, border);
     ctx.fillRect(x + inset, y + inset, border, h - inset * 2);
     ctx.fillRect(x + w - inset - border, y + inset, border, h - inset * 2);
-    ctx.drawImage(this.renderText(view, w, h, unit, pad, lineGap), x, y);
-    if (more && blinkOn) {
-      const size = Math.max(1, Math.round(unit * 1.5));
-      const cx = x + Math.round(w / 2);
-      const top = y + h - Math.round(pad) - size * 4;
-      for (let i = 0; i < 4; i++) ctx.fillRect(cx - size * (4 - i), top + size * i, size * (8 - i * 2), size);
-    }
+    ctx.imageSmoothingEnabled = !Number.isInteger(unit);
+    ctx.drawImage(this.renderText(view, more && blinkOn), x, y, w, h);
   }
 
-  private renderText(view: MessageView, w: number, h: number, unit: number, pad: number, lineGap: number): HTMLCanvasElement {
-    this.textCanvas.width = w;
-    this.textCanvas.height = h;
+  private renderText(view: MessageView, arrow: boolean): HTMLCanvasElement {
     const ctx = this.textCtx;
-    ctx.clearRect(0, 0, w, h);
-    ctx.font = fontFor(unit);
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = '#ffffff';
+    const image = ctx.createImageData(this.textCanvas.width, this.textCanvas.height);
     let left = view.shown;
     view.lines.slice(0, messageLines).forEach((line, i) => {
-      const chars = [...line];
-      const part = chars.slice(0, Math.max(0, left)).join('');
-      left -= chars.length;
-      if (part) ctx.fillText(part, Math.round(pad), Math.round(pad + i * lineGap));
+      let cx = pad;
+      for (const c of line) {
+        if (left <= 0) return;
+        this.font.draw(image, c, cx, pad + i * lineGap);
+        cx += charWidth(c);
+        left--;
+      }
     });
-    if (!Number.isInteger(unit)) return this.textCanvas;
-    const image = ctx.getImageData(0, 0, w, h);
-    const d = image.data;
-    for (let i = 3; i < d.length; i += 4) {
-      const on = (d[i] ?? 0) >= alphaThreshold;
-      d[i - 3] = 255;
-      d[i - 2] = 255;
-      d[i - 1] = 255;
-      d[i] = on ? 255 : 0;
-    }
     ctx.putImageData(image, 0, 0);
+    if (arrow) {
+      ctx.fillStyle = '#ffffff';
+      const cx = Math.round(this.textCanvas.width / 2);
+      const top = boxHeight - pad - 4;
+      for (let i = 0; i < 4; i++) ctx.fillRect(cx - 4 + i, top + i, 8 - i * 2, 1);
+    }
     return this.textCanvas;
   }
 }

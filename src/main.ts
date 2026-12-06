@@ -3,19 +3,20 @@ import { createWorld } from '../content/world.ts';
 import { Game } from './game/game.ts';
 import { Keyboard } from './input/keyboard.ts';
 import { GameLoop } from './loop.ts';
-import fontUrl from '../assets/fonts/DotGothic16-Regular.ttf?url';
-import { fontFamily } from './render/messageWindow.ts';
+import glyphsUrl from '../assets/fonts/glyphs.json?url';
+import { BitmapFont } from './render/bitmapFont.ts';
 import { createTextures } from './render/textures.ts';
 import { screenHeight, screenWidth, WorldRenderer } from './render/worldRenderer.ts';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app がない');
 
-const face = new FontFace(fontFamily, `url(${fontUrl})`);
-document.fonts.add(await face.load());
+const glyphsResponse = await fetch(glyphsUrl);
+if (!glyphsResponse.ok) throw new Error(`文字の画像を読み込めない: ${glyphsResponse.status}`);
+const font = BitmapFont.parse(await glyphsResponse.json());
 
 const game = new Game(createWorld(), newGameState);
-const world = new WorldRenderer(root, createTextures());
+const world = new WorldRenderer(root, createTextures(), font);
 const keyboard = new Keyboard(window);
 const loop = new GameLoop(game, { input: () => keyboard.frame(), render: () => world.render(game) });
 

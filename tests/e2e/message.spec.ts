@@ -1,7 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { messages } from '../../content/messages.ts';
-import { charWidth } from '../../src/game/text/layout.ts';
-import { fontFor } from '../../src/render/messageWindow.ts';
 import { openScene, press, state, step, walk } from './helpers.ts';
 
 test('看板の前で調べると文章が出て、決定で全文表示・次のページ・閉じるの順に進む', async ({ page }) => {
@@ -42,20 +39,4 @@ test('文章の表示中は動けず、閉じると動ける', async ({ page }) 
   await press(page);
   expect((await state(page)).message).toBeNull();
   expect((await walk(page, 'right', 1)).player.x).toBe(before.player.x + 1);
-});
-
-test('文章に使う全ての文字の幅が、折り返しの計算に使う幅と一致する', async ({ page }) => {
-  await openScene(page, 'town-day');
-  const chars = [...new Set(Object.values(messages).flat().join(''))].filter((c) => c !== '\n');
-  const measured = await page.evaluate(
-    ([f, list]) => {
-      const ctx = document.createElement('canvas').getContext('2d');
-      if (!ctx) throw new Error('2D canvas を作れない');
-      ctx.font = f;
-      return list.map((c) => Math.round(ctx.measureText(c).width));
-    },
-    [fontFor(1), chars] as const,
-  );
-  const mismatched = chars.flatMap((c, i) => (measured[i] === charWidth(c) ? [] : [`${c}: 表示${measured[i]}px / 計算${charWidth(c)}px`]));
-  expect(mismatched).toEqual([]);
 });

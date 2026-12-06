@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mapDesigns } from '../content/maps/index.ts';
 import { messages } from '../content/messages.ts';
 import { prefabs } from '../content/prefabs.ts';
@@ -101,11 +102,17 @@ for (const map of maps.values()) {
   }
 }
 
+const glyphs: unknown = JSON.parse(readFileSync('assets/fonts/glyphs.json', 'utf8'));
+const glyphChars = new Set(typeof glyphs === 'object' && glyphs !== null && 'chars' in glyphs && typeof glyphs.chars === 'string' ? glyphs.chars : '');
+if (glyphChars.size === 0) report('文字の画像（assets/fonts/glyphs.json）が読めない（pnpm fonts:build で作り直す）');
+
 let pageCount = 0;
 for (const [id, pages] of Object.entries(messages)) {
   if (pages.length === 0) report(`文章 "${id}" にページがない`);
   pages.forEach((page, i) => {
     pageCount++;
+    const missing = [...new Set(page)].filter((c) => c !== '\n' && !glyphChars.has(c));
+    if (missing.length > 0) report(`文章 "${id}" ${i + 1}ページ目: 文字「${missing.join('')}」の画像がない（別の文字に変える。フォントにある文字なら pnpm fonts:build で作り直す）`);
     for (const issue of pageIssues(page)) report(`文章 "${id}" ${i + 1}ページ目: ${issue}（言い回しを変えるか、改行やページの区切りを入れて直す）`);
   });
 }
