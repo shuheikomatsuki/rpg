@@ -29,7 +29,7 @@ export class DepthRenderer implements ViewRenderer {
   private readonly ambient = new THREE.AmbientLight('#ffffff', 1.1);
   private readonly sun = new THREE.DirectionalLight('#ffffff', 1.6);
   private readonly sprite: THREE.Sprite;
-  private readonly lampLights: THREE.PointLight[] = [];
+  private readonly lampPools: THREE.MeshBasicMaterial[] = [];
   private readonly lampHeads: THREE.MeshLambertMaterial[] = [];
   private readonly glows: THREE.SpriteMaterial[] = [];
 
@@ -95,14 +95,16 @@ export class DepthRenderer implements ViewRenderer {
     const headMat = new THREE.MeshLambertMaterial({ color: '#2e2e36', emissive: new THREE.Color('#ffd27a'), emissiveIntensity: 0 });
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.28), headMat);
     head.position.set(x + 0.5, 1.35, y + 0.5);
-    const light = new THREE.PointLight('#ffcf80', 0, 6, 1.6);
-    light.position.set(x + 0.5, 1.2, y + 0.5);
     const glowMat = new THREE.SpriteMaterial({ map: this.tex.glow, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
     const glow = new THREE.Sprite(glowMat);
     glow.position.set(x + 0.5, 1.35, y + 0.5);
     glow.scale.set(1.6, 1.6, 1);
-    this.scene.add(post, head, light, glow);
-    this.lampLights.push(light);
+    const poolMat = new THREE.MeshBasicMaterial({ map: this.tex.glow, color: '#ffcf80', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 });
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 4.5), poolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(x + 0.5, 0.02, y + 0.5);
+    this.scene.add(post, head, glow, pool);
+    this.lampPools.push(poolMat);
     this.lampHeads.push(headMat);
     this.glows.push(glowMat);
   }
@@ -177,7 +179,7 @@ export class DepthRenderer implements ViewRenderer {
     this.sun.color.copy(daySun).lerp(nightSun, night);
     this.sun.intensity = 1.6 - 1.25 * night;
     (this.scene.background as THREE.Color).copy(daySky).lerp(nightSky, night);
-    for (const l of this.lampLights) l.intensity = 6 * night;
+    for (const m of this.lampPools) m.opacity = 0.55 * night;
     for (const m of this.lampHeads) m.emissiveIntensity = 1.5 * night;
     for (const g of this.glows) g.opacity = night;
   }

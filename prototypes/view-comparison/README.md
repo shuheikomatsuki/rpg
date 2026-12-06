@@ -4,9 +4,11 @@
 
 ## 動かし方
 
+Node.js と pnpm の版は [docs/tech.md](../../docs/tech.md) を参照。
+
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 表示されたURLをブラウザで開く。
