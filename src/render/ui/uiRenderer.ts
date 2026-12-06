@@ -193,6 +193,20 @@ function drawBattle(ctx: UiDrawContext, view: BattleView, night: boolean): void 
   });
 }
 
+function drawEnemyGroups(ctx: UiDrawContext, groups: BattleView['groups'], x: number, y: number, w: number, h: number): void {
+  const { buffer, font } = ctx;
+  const rowH = 20;
+  const rows = Math.floor((h - pad * 2 + 4) / rowH);
+  if (groups.length === 0 || w < 80 || rows < 1) return;
+  buffer.frame(x, y, w, h, colors.window, colors.border);
+  groups.slice(0, rows).forEach((g, i) => {
+    const ty = y + pad + i * rowH;
+    font.text(buffer, g.name, x + pad, ty, colors.text);
+    const count = String(g.count);
+    font.text(buffer, count, x + w - pad - textWidth(count), ty, colors.text);
+  });
+}
+
 export function messageTop(buffer: PixelBuffer): number {
   return buffer.height - margin - messageBox.h;
 }
@@ -204,7 +218,12 @@ export function drawField(ctx: UiDrawContext, view: UiView): void {
   if (view.message) drawMessage(ctx, view.message, top);
   if (view.choice?.place === 'battle') {
     const left = Math.round((ctx.buffer.width - messageBox.w) / 2);
-    drawChoices(ctx, view.choice, (_w, h) => [left, view.message ? top - h - 2 : ctx.buffer.height - margin - h]);
+    let box = { x: 0, y: 0, w: 0, h: 0 };
+    drawChoices(ctx, view.choice, (w, h) => {
+      box = { x: left, y: view.message ? top - h - 2 : ctx.buffer.height - margin - h, w, h };
+      return [box.x, box.y];
+    });
+    if (view.battle && !view.message) drawEnemyGroups(ctx, view.battle.groups, box.x + box.w + 2, box.y, left + messageBox.w - (box.x + box.w + 2), box.h);
   } else if (view.choice?.place === 'menu') {
     drawChoices(ctx, view.choice, () => [margin, margin]);
   } else if (view.choice) {
