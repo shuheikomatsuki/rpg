@@ -15,8 +15,8 @@ const reading = (id: string) => (game: Game) => {
   game.completeTyping();
 };
 
-const battle = (enemies: readonly string[], toCommands: boolean) => (game: Game) => {
-  game.startBattle(enemies);
+const battle = (enemies: readonly string[], toCommands: boolean, police = false) => (game: Game) => {
+  game.startBattle(enemies, null, police);
   game.completeTyping();
   if (!toCommands) return;
   for (let i = 0; i < 20 && !game.choice; i++) {
@@ -52,6 +52,17 @@ export const scenes: readonly Scene[] = [
   { id: 'battle-appear', title: '戦闘・敵があらわれた', state: field, setup: battle(['big-rat', 'big-rat'], false) },
   { id: 'battle-command', title: '戦闘・コマンドを選ぶ', state: field, setup: battle(['stray-dog', 'broken-drone', 'thug'], true) },
   { id: 'battle-night', title: '戦闘・夜', state: { ...field, minutes: 21 * 60 }, setup: battle(['night-bat', 'night-bat'], true) },
+  { id: 'shop-counter', title: '店の人に話しかける（買う・万引き）', state: { ...newGameState, mapId: 'shop-inside', player: { x: 6, y: 3, facing: 'up' } }, setup: (game) => {
+    game.tick({ ...noInput, confirm: true });
+    game.completeTyping();
+    for (let i = 0; i < 3 && !game.choice; i++) game.tick(noInput);
+  } },
+  { id: 'town-wanted', title: '町・警察に追われている（★1）', state: { ...newGameState, player: { x: 22, y: 8, facing: 'down' } }, setup: (game) => game.setWanted(1) },
+  { id: 'town-wanted-3', title: '町・警察に追われている（★3）', state: { ...newGameState, minutes: 21 * 60, player: { x: 22, y: 8, facing: 'down' } }, setup: (game) => game.setWanted(3) },
+  { id: 'battle-police', title: '戦闘・警察', state: { ...newGameState, player: { x: 22, y: 8, facing: 'down' } }, setup: (game) => {
+    game.setWanted(1);
+    battle(['police-officer', 'police-dog'], true, true)(game);
+  } },
   { id: 'house-a-inside', title: '民家Aの中', state: { ...newGameState, mapId: 'house-a-inside', player: { x: 4, y: 5, facing: 'up' } } },
   { id: 'shop-inside', title: '店の中', state: { ...newGameState, mapId: 'shop-inside', player: { x: 6, y: 6, facing: 'up' } } },
 ];

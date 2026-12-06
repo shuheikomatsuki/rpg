@@ -6,7 +6,15 @@ export const enemies: Readonly<Record<string, EnemyDef>> = {
   'broken-drone': { name: 'こわれたドローン', look: 'machine', color: '#98a4b4', level: 2, hp: 18, atk: 12, def: 10, agi: 7, exp: 12, money: 10 },
   'night-bat': { name: 'よふかしコウモリ', look: 'beast', color: '#6a4c8c', level: 2, hp: 12, atk: 12, def: 5, agi: 14, exp: 10, money: 5 },
   thug: { name: 'ちんぴら', look: 'humanoid', color: '#a04848', level: 3, hp: 24, atk: 14, def: 8, agi: 9, exp: 18, money: 25 },
+  'police-officer': { name: '警官', look: 'humanoid', color: '#3c5aa8', level: 4, hp: 30, atk: 13, def: 10, agi: 10, exp: 0, money: 0 },
+  'police-dog': { name: '警察犬', look: 'beast', color: '#c8a060', level: 3, hp: 20, atk: 14, def: 6, agi: 15, exp: 0, money: 0 },
 };
+
+export const police: readonly (readonly string[])[] = [
+  ['police-officer', 'police-dog'],
+  ['police-officer', 'police-officer', 'police-dog'],
+  ['police-officer', 'police-officer', 'police-dog', 'police-dog'],
+];
 
 export const encounters: Readonly<Record<string, EncounterTable>> = {
   'test-field': {

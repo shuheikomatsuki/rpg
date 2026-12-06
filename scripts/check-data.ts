@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { mapDesigns } from '../content/maps/index.ts';
-import { encounters, enemies } from '../content/enemies.ts';
+import { encounters, enemies, police } from '../content/enemies.ts';
+import { shops } from '../content/shops.ts';
 import { items } from '../content/items.ts';
 import { messages } from '../content/messages.ts';
 import { members } from '../content/party.ts';
@@ -174,11 +175,22 @@ for (const [id, table] of Object.entries(encounters)) {
     }
   }
 }
+police.forEach((group, i) => {
+  if (group.length === 0) report(`警察の編成 ★${i + 1} が空`);
+  for (const e of group) if (!enemies[e]) report(`警察の編成 ★${i + 1}: 敵 "${e}" が存在しない`);
+});
+for (const [id, shop] of Object.entries(shops)) {
+  if (shop.items.length === 0) report(`店 "${id}" の品物が空`);
+  for (const item of shop.items) if (!items[item]) report(`店 "${id}": 道具 "${item}" が存在しない`);
+}
+for (const map of maps.values()) {
+  for (const npc of map.map.npcs) if (npc.shop !== undefined && !shops[npc.shop]) report(`${map.map.id}: 人 "${npc.id}" の店 "${npc.shop}" が存在しない`);
+}
 for (const design of mapDesigns) {
   if (design.encounters && !encounters[design.encounters.table]) report(`${design.id}: 出現表 "${design.encounters.table}" が存在しない`);
 }
 const checkItems = (label: string, state: GameState) => {
-  for (const id of Object.keys(state.items)) if (!items[id]) report(`${label}: 道具 "${id}" が存在しない`);
+  for (const id of [...Object.keys(state.items), ...Object.keys(state.stolen)]) if (!items[id]) report(`${label}: 道具 "${id}" が存在しない`);
   for (const m of state.party) if (!members[m.id]) report(`${label}: 仲間 "${m.id}" が存在しない`);
 };
 checkItems('新しいゲーム', newGameState);

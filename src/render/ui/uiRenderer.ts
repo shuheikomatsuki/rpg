@@ -63,13 +63,16 @@ export function drawChoices(ctx: UiDrawContext, view: ChoiceView, place: (w: num
   });
 }
 
-function drawClock(ctx: UiDrawContext, clock: string, night: boolean): void {
+function drawClock(ctx: UiDrawContext, clock: string, night: boolean, wanted: number): void {
   const { buffer, font } = ctx;
   const w = 64;
   const x = buffer.width - w - margin;
   buffer.frame(x, margin, w, 26, colors.window, colors.border);
   buffer.sprite(night ? moon : sun, x + 8, margin + 9, { y: colors.gold, m: colors.gold });
   font.text(buffer, clock, x + 20, margin + 5, colors.text);
+  if (wanted <= 0) return;
+  buffer.frame(x, margin + 28, w, 26, colors.window, colors.crime);
+  font.text(buffer, '★'.repeat(wanted), x + Math.round((w - wanted * 16) / 2), margin + 33, colors.gold);
 }
 
 const enemyArt: Readonly<Record<string, readonly string[]>> = {
@@ -196,12 +199,12 @@ export function messageTop(buffer: PixelBuffer): number {
 
 export function drawField(ctx: UiDrawContext, view: UiView): void {
   if (view.battle) drawBattle(ctx, view.battle, view.night);
-  else drawClock(ctx, view.clock, view.night);
+  else drawClock(ctx, view.clock, view.night, view.wanted);
   const top = messageTop(ctx.buffer);
   if (view.message) drawMessage(ctx, view.message, top);
   if (view.choice?.place === 'battle') {
     const left = Math.round((ctx.buffer.width - messageBox.w) / 2);
-    drawChoices(ctx, view.choice, (_w, h) => [left, view.message ? top - h - 2 : top]);
+    drawChoices(ctx, view.choice, (_w, h) => [left, view.message ? top - h - 2 : ctx.buffer.height - margin - h]);
   } else if (view.choice?.place === 'menu') {
     drawChoices(ctx, view.choice, () => [margin, margin]);
   } else if (view.choice) {
