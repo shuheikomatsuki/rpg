@@ -5,7 +5,7 @@
 
 ## 現在のフェーズ
 
-- 企画段階。ゲーム本体の実装、技術スタック、インフラの決定は、ユーザーの指示があるまで行わない。
+- 企画段階から試作の準備に移りつつある。技術的な決定は `docs/tech.md` に記録する。ゲーム本体の実装は、ユーザーの指示があるまで行わない。
 
 ## ドキュメント一覧
 
@@ -30,6 +30,7 @@
 | [docs/gameplay/day-night.md](docs/gameplay/day-night.md) | 昼夜・宿泊・回復 |
 | [docs/ui-ux.md](docs/ui-ux.md) | 操作・UI・メニュー・目標表示 |
 | [docs/save.md](docs/save.md) | セーブ方式・保存先 |
+| [docs/tech.md](docs/tech.md) | 技術スタック・開発方針 |
 | [docs/online.md](docs/online.md) | アカウント・オンライン要素 |
 | [docs/endgame.md](docs/endgame.md) | クリア後のコンテンツ |
 | [docs/asset-generation.md](docs/asset-generation.md) | AIによるアセット・データ制作 |
