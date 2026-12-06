@@ -58,6 +58,10 @@ export const scenes: readonly Scene[] = [
     for (let i = 0; i < 3 && !game.choice; i++) game.tick(noInput);
   } },
   { id: 'town-wanted', title: '町・警察に追われている（★1）', state: { ...newGameState, player: { x: 22, y: 8, facing: 'down' } }, setup: (game) => game.setWanted(1) },
+  { id: 'town-wanted-seen', title: '町・警官に見られながら店の前にいる（★1）', state: { ...newGameState, player: { x: 22, y: 8, facing: 'down' } }, setup: (game) => {
+    game.setWanted(1);
+    game.placePolice([[19, 10], [24, 11]]);
+  } },
   { id: 'town-wanted-3', title: '町・警察に追われている（★3）', state: { ...newGameState, minutes: 21 * 60, player: { x: 22, y: 8, facing: 'down' } }, setup: (game) => game.setWanted(3) },
   { id: 'battle-police', title: '戦闘・警察', state: { ...newGameState, player: { x: 22, y: 8, facing: 'down' } }, setup: (game) => {
     game.setWanted(1);

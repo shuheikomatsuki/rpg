@@ -56,6 +56,22 @@ test('追われているときに建物に入ると、警戒が下がって警�
   expect(inside.canSave).toBe(true);
 });
 
+test('警官に見られながら建物に入ると、警戒は下がらず、警官が中まで追ってくる', async ({ page }) => {
+  await openScene(page, 'town-wanted-seen');
+  await walk(page, 'up', 1);
+  const inside = await walk(page, 'up', 1);
+  expect(inside.mapId).toBe('shop-inside');
+  expect(inside.wanted).toBe(1);
+  expect(inside.message?.lines).toEqual(['警官に見られていた！', '追ってくる！']);
+  expect(inside.canSave).toBe(false);
+  const police = inside.symbols.filter((s) => s.kind === 'police');
+  expect(police.length).toBe(2);
+  for (const p of police) expect(Math.abs(p.x - inside.player.x) + Math.abs(p.y - inside.player.y)).toBeLessThanOrEqual(3);
+  const caught = await advance(page, (x) => x.battle !== null);
+  expect(caught.mapId).toBe('shop-inside');
+  expect(caught.battle).not.toBeNull();
+});
+
 test('警察との戦闘でこうさんすると逮捕され、罰金と没収のあと翌朝に町で再開する', async ({ page }) => {
   await openScene(page, 'battle-police');
   const before = await state(page);
