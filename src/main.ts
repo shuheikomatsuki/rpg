@@ -1,6 +1,7 @@
 import { newGameState } from '../content/start.ts';
 import { createWorld } from '../content/world.ts';
 import { Game } from './game/game.ts';
+import type { SaveStore } from './game/storage.ts';
 import { Keyboard } from './input/keyboard.ts';
 import { GameLoop } from './loop.ts';
 import glyphsUrl from '../assets/fonts/glyphs.json?url';
@@ -15,7 +16,22 @@ const glyphsResponse = await fetch(glyphsUrl);
 if (!glyphsResponse.ok) throw new Error(`文字の画像を読み込めない: ${glyphsResponse.status}`);
 const font = BitmapFont.parse(await glyphsResponse.json());
 
-const game = new Game(createWorld(), newGameState);
+const saveKey = 'rpg.save';
+const store: SaveStore = {
+  read: () => {
+    try {
+      return localStorage.getItem(saveKey);
+    } catch {
+      return null;
+    }
+  },
+  write: (json) => {
+    localStorage.setItem(saveKey, json);
+  },
+};
+
+const game = new Game(createWorld(), newGameState, store);
+game.offerContinue();
 const world = new WorldRenderer(root, createTextures(), font);
 const keyboard = new Keyboard(window);
 const loop = new GameLoop(game, { input: () => keyboard.frame(), render: () => world.render(game) });

@@ -47,14 +47,13 @@ export function drawMessage(ctx: UiDrawContext, view: MessageView, y: number): v
   }
 }
 
-export function drawChoices(ctx: UiDrawContext, view: ChoiceView, right: number, bottom: number): void {
+export function drawChoices(ctx: UiDrawContext, view: ChoiceView, place: (w: number, h: number) => readonly [number, number]): void {
   const { buffer, font } = ctx;
   const rowH = 20;
   const labelW = Math.max(...view.options.map((o) => textWidth(o.label) + (o.crime ? 14 : 0)));
   const w = labelW + pad * 2 + 10;
   const h = view.options.length * rowH + pad * 2 - 4;
-  const x = right - w;
-  const y = bottom - h;
+  const [x, y] = place(w, h);
   buffer.frame(x, y, w, h, colors.window, colors.border);
   view.options.forEach((o, i) => {
     const ty = y + pad + i * rowH;
@@ -81,9 +80,12 @@ export function drawField(ctx: UiDrawContext, view: UiView): void {
   drawClock(ctx, view.clock, view.night);
   const top = messageTop(ctx.buffer);
   if (view.message) drawMessage(ctx, view.message, top);
-  if (view.choice) {
+  if (view.choice?.place === 'menu') {
+    drawChoices(ctx, view.choice, () => [margin, margin]);
+  } else if (view.choice) {
     const right = Math.round((ctx.buffer.width + messageBox.w) / 2);
-    drawChoices(ctx, view.choice, right, view.message ? top - 2 : ctx.buffer.height - margin);
+    const bottom = view.message ? top - 2 : ctx.buffer.height - margin;
+    drawChoices(ctx, view.choice, (w, h) => [right - w, bottom - h]);
   }
 }
 

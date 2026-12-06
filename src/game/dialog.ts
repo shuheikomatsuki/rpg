@@ -12,7 +12,9 @@ export interface ChoiceOption<A> {
 
 export type DialogStep<A> =
   | { readonly kind: 'text'; readonly pages: readonly string[] }
-  | { readonly kind: 'choice'; readonly options: readonly ChoiceOption<A>[]; readonly cancel: A | null };
+  | { readonly kind: 'choice'; readonly options: readonly ChoiceOption<A>[]; readonly cancel: A | null; readonly place?: ChoicePlace };
+
+export type ChoicePlace = 'answer' | 'menu';
 
 export interface MessageView {
   readonly page: number;
@@ -26,6 +28,7 @@ export interface MessageView {
 export interface ChoiceView {
   readonly options: readonly { readonly label: string; readonly crime: boolean; readonly witnessed: boolean }[];
   readonly cursor: number;
+  readonly place: ChoicePlace;
 }
 
 interface TextState {
@@ -39,6 +42,7 @@ interface TextState {
 interface ChoiceState<A> {
   readonly options: readonly ChoiceOption<A>[];
   readonly cancel: A | null;
+  readonly place: ChoicePlace;
   cursor: number;
 }
 
@@ -93,6 +97,7 @@ export class Dialog<A> {
     return {
       options: c.options.map((o) => ({ label: o.label, crime: o.crime === true, witnessed: o.witnessed === true })),
       cursor: c.cursor,
+      place: c.place,
     };
   }
 
@@ -166,6 +171,6 @@ export class Dialog<A> {
       this.next();
       return;
     }
-    this.choice = { options: step.options, cancel: step.cancel, cursor: 0 };
+    this.choice = { options: step.options, cancel: step.cancel, place: step.place ?? 'answer', cursor: 0 };
   }
 }
