@@ -58,6 +58,7 @@ export const messages: Messages = {
   'shop.caught': ['「あっ、万引きだ！」\n店員に見つかって、警察に通報された！'],
   'police.lowered': ['警察の警戒が、少しゆるんだ。'],
   'police.escaped': ['警察をまいたようだ。'],
+  'police.followed': ['警官に見られていた！\n追ってくる！'],
   'police.beaten': ['警官をふりきった！\nしかし、警察の警戒が強まった。'],
   'police.surrender': ['{name}は、両手を上げてこうさんした。'],
   'police.arrested': ['{name}たちは、警察につかまってしまった……'],

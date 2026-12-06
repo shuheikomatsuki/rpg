@@ -50,6 +50,9 @@ interface ActiveBattle {
   ending: BattleEnding | null;
 }
 
+const followDistance: readonly [number, number] = [1, 3];
+const searchDistance: readonly [number, number] = [7, 12];
+const followDelayTicks = 45;
 const calmTicksAfterBattle = 90;
 const respawnIntervalTicks = 600;
 const spawnMinDistance = 6;
@@ -114,6 +117,8 @@ export class Game {
   private respawnTicks = 0;
   private wantedLevel = 0;
   private unseenTicks = 0;
+  private followers = 0;
+  private arriving = 0;
 
   constructor(world: World, state: GameState, store: SaveStore = memoryStore()) {
     this.world = world;
@@ -161,8 +166,15 @@ export class Game {
   setWanted(level: number): void {
     this.wantedLevel = Math.max(0, Math.min(maxWanted, level));
     this.unseenTicks = 0;
+    this.followers = 0;
     this.symbols.removeWhere((s) => s.kind === 'police');
     this.adjustPolice();
+  }
+
+  placePolice(at: readonly (readonly [number, number])[]): void {
+    this.symbols.removeWhere((s) => s.kind === 'police');
+    const group = this.policeGroup();
+    for (const [x, y] of at) this.symbols.add('police', group, false, x, y, 30);
   }
 
   get inBattle(): boolean {
@@ -274,6 +286,8 @@ export class Game {
     if (!keepWanted) {
       this.wantedLevel = 0;
       this.unseenTicks = 0;
+      this.followers = 0;
+      this.arriving = 0;
     }
     this.current = state;
     this.movement = null;
@@ -628,7 +642,17 @@ export class Game {
   }
 
   private policeCount(): number {
-    return this.wantedLevel === 0 || this.map.map.kind !== 'outdoor' ? 0 : this.wantedLevel + 1;
+    if (this.wantedLevel === 0) return 0;
+    return this.map.map.kind === 'outdoor' ? Math.max(this.wantedLevel + 1, this.arriving) : this.followers;
+  }
+
+  private policeGroup(): readonly string[] {
+    return this.world.content.police[Math.min(this.wantedLevel, maxWanted) - 1] ?? [];
+  }
+
+  private policeInSight(): number {
+    const { x, y } = this.current.player;
+    return this.symbols.all().filter((s) => s.kind === 'police' && Math.abs(s.x - x) + Math.abs(s.y - y) <= policeSight).length;
   }
 
   private adjustPolice(): void {
@@ -639,19 +663,29 @@ export class Game {
       this.symbols.removeWhere((s) => s.kind === 'police' && !keep.has(s.id));
       police = police.filter((s) => keep.has(s.id));
     }
-    const group = this.world.content.police[Math.min(this.wantedLevel, maxWanted) - 1] ?? [];
+    const group = this.policeGroup();
+    let arriving = this.arriving;
+    this.arriving = 0;
+    for (let n = police.length; n < wanted; n++) {
+      const follower = arriving > 0;
+      if (follower) arriving--;
+      if (!this.spawnPolice(group, follower) && follower) this.followers--;
+    }
+  }
+
+  private spawnPolice(group: readonly string[], follower: boolean): boolean {
     const map = this.map;
     const { x: px, y: py } = this.current.player;
-    for (let n = police.length; n < wanted; n++) {
-      for (let attempt = 0; attempt < 40; attempt++) {
-        const x = Math.floor(this.random() * map.map.width);
-        const y = Math.floor(this.random() * map.map.height);
-        const d = Math.abs(x - px) + Math.abs(y - py);
-        if (d < 7 || d > 12 || !canHoldSymbol(map, x, y, 'police') || this.symbols.at(x, y)) continue;
-        this.symbols.add('police', group, false, x, y, 30);
-        break;
-      }
+    const [min, max] = follower ? followDistance : searchDistance;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const x = follower ? px - max + Math.floor(this.random() * (max * 2 + 1)) : Math.floor(this.random() * map.map.width);
+      const y = follower ? py - max + Math.floor(this.random() * (max * 2 + 1)) : Math.floor(this.random() * map.map.height);
+      const d = Math.abs(x - px) + Math.abs(y - py);
+      if (d < min || d > max || !canHoldSymbol(map, x, y, 'police') || this.symbols.at(x, y)) continue;
+      this.symbols.add('police', group, false, x, y, follower ? followDelayTicks : 30);
+      return true;
     }
+    return false;
   }
 
   private raiseWanted(): void {
@@ -660,12 +694,11 @@ export class Game {
 
   private tickWanted(): void {
     if (this.wantedLevel === 0) return;
-    const { x, y } = this.current.player;
-    const seen = this.symbols.all().some((s) => s.kind === 'police' && Math.abs(s.x - x) + Math.abs(s.y - y) <= policeSight);
-    this.unseenTicks = seen ? 0 : this.unseenTicks + 1;
+    this.unseenTicks = this.policeInSight() > 0 ? 0 : this.unseenTicks + 1;
     if (this.unseenTicks < lostSightTicks) return;
     this.unseenTicks = 0;
     this.wantedLevel--;
+    this.followers = 0;
     this.adjustPolice();
     this.say(this.wantedLevel === 0 ? 'police.escaped' : 'police.lowered');
   }
@@ -796,10 +829,17 @@ export class Game {
     if (door && door.approach === dir) {
       const [tx, ty] = door.target.at;
       const entering = this.world.get(door.target.map).map.kind === 'indoor' || this.map.map.kind === 'outdoor';
-      const lowered = this.wantedLevel > 0 && entering;
+      const seen = this.wantedLevel > 0 ? this.policeInSight() : 0;
+      const lowered = this.wantedLevel > 0 && seen === 0 && entering;
       if (lowered) this.wantedLevel--;
+      if (this.wantedLevel > 0) {
+        this.followers = seen;
+        this.arriving = seen;
+        this.unseenTicks = 0;
+      }
       this.load({ ...this.current, mapId: door.target.map, player: { x: tx, y: ty, facing: door.target.facing } }, true);
-      if (lowered) this.say(this.wantedLevel === 0 ? 'police.escaped' : 'police.lowered');
+      if (seen > 0) this.say('police.followed');
+      else if (lowered) this.say(this.wantedLevel === 0 ? 'police.escaped' : 'police.lowered');
       return;
     }
     const symbol = this.symbols.at(nx, ny);
