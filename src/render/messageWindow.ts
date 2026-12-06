@@ -1,71 +1,87 @@
-import * as THREE from 'three';
 import type { MessageView } from '../game/game.ts';
-import { messageLines } from '../game/text/layout.ts';
-import { context2d, pixelTexture } from './textures.ts';
+import { fontSize, messageLines, messageWidth } from '../game/text/layout.ts';
+import { context2d } from './textures.ts';
 
-export const fontFamily = 'PixelMplus12';
-export const font = `12px ${fontFamily}`;
+export const fontFamily = 'DotGothic16';
 
-const box = { x: 8, y: 168, w: 304, h: 64 };
-const textX = 16;
-const textY = 176;
-const lineHeight = 16;
 const alphaThreshold = 128;
 
+export function fontFor(unit: number): string {
+  return `${fontSize * unit}px ${fontFamily}`;
+}
+
 export class MessageWindow {
-  readonly scene = new THREE.Scene();
-  readonly camera: THREE.OrthographicCamera;
-  private readonly canvas: HTMLCanvasElement;
+  readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly textCanvas: HTMLCanvasElement;
   private readonly textCtx: CanvasRenderingContext2D;
-  private readonly texture: THREE.CanvasTexture;
+  private readonly baseWidth: number;
+  private readonly baseHeight: number;
+  private scale = 1;
   private drawn = '';
 
-  constructor(width: number, height: number) {
-    this.camera = new THREE.OrthographicCamera(0, width, height, 0, -1, 1);
+  constructor(baseWidth: number, baseHeight: number) {
+    this.baseWidth = baseWidth;
+    this.baseHeight = baseHeight;
     this.canvas = document.createElement('canvas');
-    this.canvas.width = width;
-    this.canvas.height = height;
+    this.canvas.className = 'overlay';
     this.ctx = context2d(this.canvas);
     this.textCanvas = document.createElement('canvas');
-    this.textCanvas.width = box.w;
-    this.textCanvas.height = box.h;
     this.textCtx = context2d(this.textCanvas);
-    this.texture = pixelTexture(this.canvas);
-    const material = new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, depthTest: false, depthWrite: false });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
-    plane.position.set(width / 2, height / 2, 0);
-    this.scene.add(plane);
+    this.resize(1, 1);
   }
 
-  update(view: MessageView, blinkOn: boolean): void {
-    const more = view.complete && view.page + 1 < view.pages;
-    const key = `${view.id}:${view.page}:${view.shown}:${more && blinkOn}`;
+  resize(cssScale: number, pixelRatio: number): void {
+    this.scale = cssScale * pixelRatio;
+    this.canvas.width = Math.round(this.baseWidth * this.scale);
+    this.canvas.height = Math.round(this.baseHeight * this.scale);
+    this.canvas.style.width = `${this.baseWidth * cssScale}px`;
+    this.canvas.style.height = `${this.baseHeight * cssScale}px`;
+    this.drawn = '';
+  }
+
+  update(view: MessageView | null, blinkOn: boolean): void {
+    const more = view !== null && view.complete && view.page + 1 < view.pages;
+    const key = view ? `${view.id}:${view.page}:${view.shown}:${more && blinkOn}:${this.canvas.width}` : `none:${this.canvas.width}`;
     if (key === this.drawn) return;
     this.drawn = key;
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    if (!view) return;
+
+    const k = this.scale;
+    const unit = k * 0.75 >= 1 ? Math.floor(k * 0.75) : k * 0.75;
+    const pad = 12 * unit;
+    const lineGap = 24 * unit;
+    const w = Math.round(messageWidth * unit + pad * 2);
+    const h = Math.round(96 * unit);
+    const x = Math.round((this.canvas.width - w) / 2);
+    const y = this.canvas.height - Math.round(8 * k) - h;
+    const border = Math.max(1, Math.round(k));
+    const inset = Math.round(2 * k);
+
     ctx.fillStyle = '#0c1030';
-    ctx.fillRect(box.x, box.y, box.w, box.h);
+    ctx.fillRect(x, y, w, h);
     ctx.fillStyle = '#f4f4f4';
-    ctx.fillRect(box.x + 2, box.y + 2, box.w - 4, 1);
-    ctx.fillRect(box.x + 2, box.y + box.h - 3, box.w - 4, 1);
-    ctx.fillRect(box.x + 2, box.y + 2, 1, box.h - 4);
-    ctx.fillRect(box.x + box.w - 3, box.y + 2, 1, box.h - 4);
-    ctx.drawImage(this.renderText(view), box.x, box.y);
+    ctx.fillRect(x + inset, y + inset, w - inset * 2, border);
+    ctx.fillRect(x + inset, y + h - inset - border, w - inset * 2, border);
+    ctx.fillRect(x + inset, y + inset, border, h - inset * 2);
+    ctx.fillRect(x + w - inset - border, y + inset, border, h - inset * 2);
+    ctx.drawImage(this.renderText(view, w, h, unit, pad, lineGap), x, y);
     if (more && blinkOn) {
-      const cx = box.x + box.w / 2;
-      const cy = box.y + box.h - 8;
-      for (let i = 0; i < 4; i++) ctx.fillRect(cx - 3 + i, cy + i, 7 - i * 2, 1);
+      const size = Math.max(1, Math.round(unit * 1.5));
+      const cx = x + Math.round(w / 2);
+      const top = y + h - Math.round(pad) - size * 4;
+      for (let i = 0; i < 4; i++) ctx.fillRect(cx - size * (4 - i), top + size * i, size * (8 - i * 2), size);
     }
-    this.texture.needsUpdate = true;
   }
 
-  private renderText(view: MessageView): HTMLCanvasElement {
+  private renderText(view: MessageView, w: number, h: number, unit: number, pad: number, lineGap: number): HTMLCanvasElement {
+    this.textCanvas.width = w;
+    this.textCanvas.height = h;
     const ctx = this.textCtx;
-    ctx.clearRect(0, 0, box.w, box.h);
-    ctx.font = font;
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = fontFor(unit);
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#ffffff';
     let left = view.shown;
@@ -73,9 +89,10 @@ export class MessageWindow {
       const chars = [...line];
       const part = chars.slice(0, Math.max(0, left)).join('');
       left -= chars.length;
-      if (part) ctx.fillText(part, textX - box.x, textY - box.y + i * lineHeight);
+      if (part) ctx.fillText(part, Math.round(pad), Math.round(pad + i * lineGap));
     });
-    const image = ctx.getImageData(0, 0, box.w, box.h);
+    if (!Number.isInteger(unit)) return this.textCanvas;
+    const image = ctx.getImageData(0, 0, w, h);
     const d = image.data;
     for (let i = 3; i < d.length; i += 4) {
       const on = (d[i] ?? 0) >= alphaThreshold;

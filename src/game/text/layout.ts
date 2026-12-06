@@ -1,4 +1,6 @@
-export const messageWidth = 288;
+export const fontSize = 16;
+export const messageColumns = 24;
+export const messageWidth = messageColumns * fontSize;
 export const messageLines = 3;
 
 export const noLineStart: ReadonlySet<string> = new Set('、。，．,.・：；:;!?！？）)」』】〕〉》ー～…‥ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ々ゝゞヽヾ');
@@ -9,9 +11,9 @@ const hiraganaOnly = /^[ぁ-ゟ]+$/u;
 
 export function charWidth(c: string): number {
   const code = c.codePointAt(0) ?? 0;
-  if (code <= 0xff) return 6;
-  if (code >= 0xff61 && code <= 0xff9f) return 6;
-  return 12;
+  if (code <= 0xff) return fontSize / 2;
+  if (code >= 0xff61 && code <= 0xff9f) return fontSize / 2;
+  return fontSize;
 }
 
 export function textWidth(text: string): number {

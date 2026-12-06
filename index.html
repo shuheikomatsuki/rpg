@@ -7,7 +7,9 @@
     <style>
       html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
       #app { height: 100%; display: flex; align-items: center; justify-content: center; }
-      canvas { display: block; image-rendering: pixelated; }
+      #screen { position: relative; }
+      #screen canvas { display: block; image-rendering: pixelated; }
+      #screen canvas.overlay { position: absolute; left: 0; top: 0; image-rendering: auto; pointer-events: none; }
     </style>
   </head>
   <body>

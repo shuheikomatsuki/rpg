@@ -31,7 +31,16 @@ export class WorldRenderer {
     this.renderer = new THREE.WebGLRenderer({ antialias: false });
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(screenWidth, screenHeight, false);
-    canvasParent.appendChild(this.renderer.domElement);
+    const screen = document.createElement('div');
+    screen.id = 'screen';
+    screen.append(this.renderer.domElement, this.messageWindow.canvas);
+    canvasParent.appendChild(screen);
+  }
+
+  resize(cssScale: number, pixelRatio: number): void {
+    this.renderer.domElement.style.width = `${screenWidth * cssScale}px`;
+    this.renderer.domElement.style.height = `${screenHeight * cssScale}px`;
+    this.messageWindow.resize(cssScale, pixelRatio);
   }
 
   private sceneFor(game: Game): MapScene {
@@ -70,12 +79,6 @@ export class WorldRenderer {
 
     this.renderer.render(s.scene, this.camera);
 
-    const message = game.message;
-    if (message) {
-      this.messageWindow.update(message, Math.floor(game.ticks / 30) % 2 === 0);
-      this.renderer.autoClear = false;
-      this.renderer.render(this.messageWindow.scene, this.messageWindow.camera);
-      this.renderer.autoClear = true;
-    }
+    this.messageWindow.update(game.message, Math.floor(game.ticks / 30) % 2 === 0);
   }
 }

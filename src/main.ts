@@ -3,7 +3,7 @@ import { createWorld } from '../content/world.ts';
 import { Game } from './game/game.ts';
 import { Keyboard } from './input/keyboard.ts';
 import { GameLoop } from './loop.ts';
-import fontUrl from '../assets/fonts/PixelMplus12-Regular.ttf?url';
+import fontUrl from '../assets/fonts/DotGothic16-Regular.ttf?url';
 import { fontFamily } from './render/messageWindow.ts';
 import { createTextures } from './render/textures.ts';
 import { screenHeight, screenWidth, WorldRenderer } from './render/worldRenderer.ts';
@@ -21,8 +21,7 @@ const loop = new GameLoop(game, { input: () => keyboard.frame(), render: () => w
 
 const fit = () => {
   const scale = Math.max(1, Math.floor(Math.min(window.innerWidth / screenWidth, window.innerHeight / screenHeight)));
-  world.renderer.domElement.style.width = `${screenWidth * scale}px`;
-  world.renderer.domElement.style.height = `${screenHeight * scale}px`;
+  world.resize(scale, window.devicePixelRatio);
 };
 fit();
 window.addEventListener('resize', fit);
