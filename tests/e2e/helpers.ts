@@ -29,7 +29,21 @@ export async function press(page: Page, key: DebugKey = 'confirm'): Promise<Game
   return state(page);
 }
 
-export async function step(page: Page, ticks: number): Promise<GameSnapshot> {
-  await page.evaluate((n) => window.__game?.step(n), ticks);
+export async function step(page: Page, ticks: number, dir?: Dir): Promise<GameSnapshot> {
+  await page.evaluate(([n, d]) => window.__game?.step(n, d), [ticks, dir] as const);
   return state(page);
+}
+
+export async function advance(page: Page, until: (s: GameSnapshot) => boolean, limit = 300): Promise<GameSnapshot> {
+  let s = await state(page);
+  for (let i = 0; i < limit && !until(s); i++) {
+    await page.evaluate(() => {
+      const g = window.__game;
+      if (!g) return;
+      g.step(4);
+      g.press('confirm');
+    });
+    s = await state(page);
+  }
+  return s;
 }

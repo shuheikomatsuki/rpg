@@ -26,6 +26,7 @@
 
 - ブラウザ内（localStorage、IndexedDBなど）への保存
 - セーブデータのファイル書き出し・読み込み
+- 段階1の実装: ブラウザの localStorage に1つだけ保存する（セーブの枠の数は未決定。仮の値は [open-questions.md](open-questions.md) の P-04）。
 
 ## 未決定事項
 

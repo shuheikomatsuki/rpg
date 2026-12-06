@@ -1,7 +1,22 @@
 import type { Dir } from './types.ts';
 
+export interface Position {
+  readonly mapId: string;
+  readonly x: number;
+  readonly y: number;
+  readonly facing: Dir;
+}
+
+export interface Member {
+  readonly id: string;
+  readonly level: number;
+  readonly exp: number;
+  readonly hpLost: number;
+  readonly mpUsed: number;
+}
+
 export interface GameState {
-  readonly version: 1;
+  readonly version: 2;
   readonly mapId: string;
   readonly player: { readonly x: number; readonly y: number; readonly facing: Dir };
   readonly minutes: number;
@@ -9,6 +24,10 @@ export interface GameState {
   readonly money: number;
   readonly flags: readonly string[];
   readonly seed: number;
+  readonly party: readonly Member[];
+  readonly items: Readonly<Record<string, number>>;
+  readonly respawn: Position;
 }
 
+export const saveVersion = 2;
 export const minutesPerDay = 24 * 60;

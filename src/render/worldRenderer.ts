@@ -3,7 +3,7 @@ import type { Game } from '../game/game.ts';
 import type { BitmapFont } from './bitmapFont.ts';
 import { MapScene } from './mapScene.ts';
 import { UiRenderer } from './ui/uiRenderer.ts';
-import { characterTexture, type Textures } from './textures.ts';
+import { characterTexture, symbolTexture, type Textures } from './textures.ts';
 
 export const screenWidth = 320;
 export const screenHeight = 240;
@@ -67,6 +67,26 @@ export class WorldRenderer {
       if (sprite) sprite.material.map = characterTexture(this.tex, npc.look, game.npcFacingOf(npc.id) ?? npc.facing, 0);
     }
 
+    const views = game.symbolViews();
+    const live = new Set(views.map((v) => v.id));
+    for (const [id, sprite] of s.symbols) {
+      if (live.has(id)) continue;
+      s.scene.remove(sprite);
+      sprite.material.dispose();
+      s.symbols.delete(id);
+    }
+    for (const v of views) {
+      let sprite = s.symbols.get(v.id);
+      if (!sprite) {
+        sprite = new THREE.Sprite(new THREE.SpriteMaterial());
+        sprite.center.set(0.5, 0);
+        s.symbols.set(v.id, sprite);
+        s.scene.add(sprite);
+      }
+      sprite.material.map = symbolTexture(this.tex, v.kind, v.facing, v.walkPhase);
+      sprite.position.set(v.x + 0.5, 0, v.y + 0.5);
+    }
+
     const target = new THREE.Vector3(px, 0, pz - 0.5);
     this.camera.position.set(px, 19, pz + 15.5);
     this.camera.lookAt(target);
@@ -83,7 +103,7 @@ export class WorldRenderer {
     for (const m of s.glowMaterials) m.opacity = night;
     s.lampHead.color.copy(lampOff).lerp(lampOn, night);
 
-    this.renderer.render(s.scene, this.camera);
+    if (!game.inBattle) this.renderer.render(s.scene, this.camera);
 
     this.ui.render(game.ui(), Math.floor(game.ticks / 30) % 2 === 0);
   }

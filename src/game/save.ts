@@ -1,46 +1,97 @@
+import type { GameState, Member, Position } from './state.ts';
+import { saveVersion } from './state.ts';
 import { dirs, type Dir } from './types.ts';
-import type { GameState } from './state.ts';
 
 export class SaveFormatError extends Error {}
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+type Json = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function num(obj: Record<string, unknown>, key: string): number {
+function num(obj: Json, key: string): number {
   const v = obj[key];
   if (typeof v !== 'number' || !Number.isFinite(v)) throw new SaveFormatError(`${key} が数値ではない`);
   return v;
 }
 
-function str(obj: Record<string, unknown>, key: string): string {
+function str(obj: Json, key: string): string {
   const v = obj[key];
   if (typeof v !== 'string') throw new SaveFormatError(`${key} が文字列ではない`);
   return v;
 }
 
-function isDir(value: unknown): value is Dir {
-  return typeof value === 'string' && (dirs as readonly string[]).includes(value);
+function rec(obj: Json, key: string): Json {
+  const v = obj[key];
+  if (!isRecord(v)) throw new SaveFormatError(`${key} がない`);
+  return v;
 }
 
-export function parseSave(data: unknown): GameState {
-  if (!isRecord(data)) throw new SaveFormatError('セーブデータがオブジェクトではない');
-  const version = num(data, 'version');
-  if (version !== 1) throw new SaveFormatError(`未対応のセーブの版: ${version}`);
-  const player = data['player'];
-  if (!isRecord(player)) throw new SaveFormatError('player がない');
-  const facing = player['facing'];
-  if (!isDir(facing)) throw new SaveFormatError('player.facing が不正');
+function dir(obj: Json, key: string): Dir {
+  const v = obj[key];
+  if (typeof v !== 'string' || !(dirs as readonly string[]).includes(v)) throw new SaveFormatError(`${key} が向きではない`);
+  return dirs.find((d) => d === v) ?? 'down';
+}
+
+const migrations: Readonly<Record<number, (data: Json) => Json>> = {
+  1: (data) => {
+    const player = rec(data, 'player');
+    return {
+      ...data,
+      version: 2,
+      party: [{ id: 'hero', level: 1, exp: 0, hpLost: 0, mpUsed: 0 }],
+      items: {},
+      respawn: { mapId: str(data, 'mapId'), x: num(player, 'x'), y: num(player, 'y'), facing: dir(player, 'facing') },
+    };
+  },
+};
+
+function migrate(data: Json): Json {
+  let current = data;
+  for (;;) {
+    const version = num(current, 'version');
+    if (version === saveVersion) return current;
+    const step = migrations[version];
+    if (!step) throw new SaveFormatError(`未対応のセーブの版: ${version}`);
+    current = step(current);
+  }
+}
+
+function member(value: unknown): Member {
+  if (!isRecord(value)) throw new SaveFormatError('party の要素が不正');
+  return { id: str(value, 'id'), level: num(value, 'level'), exp: num(value, 'exp'), hpLost: num(value, 'hpLost'), mpUsed: num(value, 'mpUsed') };
+}
+
+function position(value: Json): Position {
+  return { mapId: str(value, 'mapId'), x: num(value, 'x'), y: num(value, 'y'), facing: dir(value, 'facing') };
+}
+
+export function parseSave(raw: unknown): GameState {
+  if (!isRecord(raw)) throw new SaveFormatError('セーブデータがオブジェクトではない');
+  const data = migrate(raw);
+  const player = rec(data, 'player');
   const flags = data['flags'];
   if (!Array.isArray(flags) || !flags.every((f): f is string => typeof f === 'string')) throw new SaveFormatError('flags が文字列の配列ではない');
+  const party = data['party'];
+  if (!Array.isArray(party) || party.length === 0) throw new SaveFormatError('party が空');
+  const items = rec(data, 'items');
+  const counts: Record<string, number> = {};
+  for (const [id, n] of Object.entries(items)) {
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) throw new SaveFormatError(`items.${id} が個数ではない`);
+    counts[id] = n;
+  }
   return {
-    version: 1,
+    version: saveVersion,
     mapId: str(data, 'mapId'),
-    player: { x: num(player, 'x'), y: num(player, 'y'), facing },
+    player: { x: num(player, 'x'), y: num(player, 'y'), facing: dir(player, 'facing') },
     minutes: num(data, 'minutes'),
     day: num(data, 'day'),
     money: num(data, 'money'),
     flags,
     seed: num(data, 'seed'),
+    party: party.map(member),
+    items: counts,
+    respawn: position(rec(data, 'respawn')),
   };
 }

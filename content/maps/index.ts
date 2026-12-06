@@ -1,9 +1,11 @@
 import type { MapDesign } from '../../src/game/map/design.ts';
 import { interior } from './interior.ts';
+import { testField } from './test-field.ts';
 import { houseInsideSize, shopInsideSize, testTown } from './test-town.ts';
 
 export const mapDesigns: readonly MapDesign[] = [
   testTown,
+  testField,
   interior('house-a-inside', houseInsideSize, { map: 'test-town', doorAt: [4, 5] }, [
     { op: 'npc', id: 'house-a-mother', at: [2, 2], facing: 'down', look: 'villager', talk: 'talk.house-a' },
   ]),

@@ -1,6 +1,7 @@
 import { scenes } from '../../content/scenes.ts';
 import type { ChoiceView, MessageView } from '../game/dialog.ts';
-import { ticksPerCell } from '../game/game.ts';
+import { ticksPerCell, type BattleView } from '../game/game.ts';
+import type { SymbolView } from '../game/field.ts';
 import { noInput, type InputFrame } from '../game/input.ts';
 import type { GameState } from '../game/state.ts';
 import { formatClock } from '../game/time.ts';
@@ -20,6 +21,8 @@ export type DebugState = GameState & {
   readonly moving: boolean;
   readonly message: MessageView | null;
   readonly choice: ChoiceView | null;
+  readonly symbols: readonly SymbolView[];
+  readonly battle: BattleView | null;
 };
 
 export interface DebugApi {
@@ -61,7 +64,7 @@ export function installDebug(ctx: DebugContext): void {
   const api: DebugApi = {
     scenes: () => scenes.map((s) => s.id),
     loadScene,
-    state: () => ({ ...game.state, clock: formatClock(game.state.minutes), moving: game.moving, message: game.message, choice: game.choice }),
+    state: () => ({ ...game.state, clock: formatClock(game.state.minutes), moving: game.moving, message: game.message, choice: game.choice, symbols: game.symbolViews(), battle: game.ui().battle }),
     pause: () => {
       loop.paused = true;
     },

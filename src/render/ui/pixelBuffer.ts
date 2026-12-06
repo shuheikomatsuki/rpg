@@ -58,6 +58,19 @@ export class PixelBuffer {
     }
   }
 
+  mark(r: Rect): void {
+    this.boxes.push(r);
+  }
+
+  scaledSprite(rows: readonly string[], x: number, y: number, scale: number, palette: Readonly<Record<string, Rgb>>): void {
+    rows.forEach((row, dy) => {
+      [...row].forEach((ch, dx) => {
+        const c = palette[ch];
+        if (c) this.fill(x + dx * scale, y + dy * scale, scale, scale, c);
+      });
+    });
+  }
+
   frame(x: number, y: number, w: number, h: number, bg: Rgb, border: Rgb): void {
     this.boxes.push({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
     this.fill(x, y, w, h, bg);

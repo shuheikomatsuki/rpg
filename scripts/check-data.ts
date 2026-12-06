@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { mapDesigns } from '../content/maps/index.ts';
+import { encounters, enemies } from '../content/enemies.ts';
+import { items } from '../content/items.ts';
 import { messages } from '../content/messages.ts';
+import { members } from '../content/party.ts';
+import { placeholderSamples } from '../content/textLimits.ts';
+import { fillTemplate, placeholdersOf } from '../src/game/text/template.ts';
+import { layoutText, textWidth } from '../src/game/text/layout.ts';
 import { createWorld } from '../content/world.ts';
 import { Game } from '../src/game/game.ts';
 import { looks } from '../src/render/textures.ts';
@@ -74,7 +80,8 @@ for (const map of maps.values()) {
     const [dx, dy] = dirStep[door.approach];
     const approach: Point = [door.at[0] - dx, door.at[1] - dy];
     if (!map.isWalkable(approach[0], approach[1])) report(`${label} の手前 ${fmt(approach)} が歩けない場所にある`);
-    if (map.isWalkable(door.at[0], door.at[1])) report(`${label} が建物や壁ではなく、歩ける場所に置かれている`);
+    const outward = !map.inBounds(door.at[0] + dx, door.at[1] + dy);
+    if (map.isWalkable(door.at[0], door.at[1]) && !outward) report(`${label} が建物や壁ではなく、歩ける場所に置かれている（マップの端で外向きのものだけ許す）`);
     const target = maps.get(door.target.map);
     if (!target) {
       report(`${label} の行き先のマップ "${door.target.map}" が存在しない`);
@@ -131,9 +138,51 @@ for (const [id, pages] of Object.entries(messages)) {
     pageCount++;
     const missing = [...new Set(page)].filter((c) => c !== '\n' && !glyphChars.has(c));
     if (missing.length > 0) report(`文章 "${id}" ${i + 1}ページ目: 文字「${missing.join('')}」の画像がない（別の文字に変える。フォントにある文字なら pnpm fonts:build で作り直す）`);
-    for (const issue of pageIssues(page)) report(`文章 "${id}" ${i + 1}ページ目: ${issue}（言い回しを変えるか、改行やページの区切りを入れて直す）`);
+    const unknown = placeholdersOf(page).filter((p) => placeholderSamples[p] === undefined);
+    if (unknown.length > 0) report(`文章 "${id}" ${i + 1}ページ目: 差し込み {${unknown.join('}, {')}} の最長の例が content/textLimits.ts にない`);
+    for (const issue of pageIssues(fillTemplate(page, placeholderSamples))) report(`文章 "${id}" ${i + 1}ページ目: ${issue}（言い回しを変えるか、改行やページの区切りを入れて直す）`);
+  });
+  if (id.startsWith('battle.log.') && (pages.length !== 1 || layoutText(fillTemplate(pages[0] ?? '', placeholderSamples)).length !== 1)) {
+    report(`文章 "${id}": 戦闘の記録は3行ずつまとめて表示するので、最も長い差し込みでも1ページ1行に収める`);
+  }
+}
+
+const fitsSample = (label: string, value: string, sampleKey: string) => {
+  const sample = placeholderSamples[sampleKey] ?? '';
+  if (textWidth(value) > textWidth(sample)) report(`${label}「${value}」が、文章の検査で想定している最長の長さ（「${sample}」）より長い`);
+};
+for (const [id, item] of Object.entries(items)) fitsSample(`道具 "${id}" の名前`, item.name, 'item');
+for (const [id, m] of Object.entries(members)) {
+  fitsSample(`仲間 "${id}" の名前`, m.name, 'name');
+  if (!looks[m.look]) report(`仲間 "${id}" の見た目 "${m.look}" が存在しない`);
+  m.levels.forEach((row, i) => {
+    const prev = m.levels[i - 1];
+    if (prev && row.exp <= prev.exp) report(`仲間 "${id}" のレベル${i + 1}の必要経験値が、前のレベル以下`);
   });
 }
+for (const [id, e] of Object.entries(enemies)) {
+  fitsSample(`敵 "${id}" の名前（同じ敵が複数いるときの「Ａ」を含む）`, `${e.name}Ａ`, 'enemy');
+  if (!/^#[0-9a-f]{6}$/i.test(e.color)) report(`敵 "${id}" の色 "${e.color}" が #rrggbb の形でない`);
+}
+for (const [id, table] of Object.entries(encounters)) {
+  for (const [time, rows] of Object.entries(table)) {
+    if (rows.length === 0) report(`出現表 "${id}" の ${time} が空`);
+    for (const entry of rows) {
+      if (entry.weight <= 0) report(`出現表 "${id}" の ${time}: 出やすさが0以下`);
+      if (entry.enemies.length === 0) report(`出現表 "${id}" の ${time}: 敵の組み合わせが空`);
+      for (const e of entry.enemies) if (!enemies[e]) report(`出現表 "${id}" の ${time}: 敵 "${e}" が存在しない`);
+    }
+  }
+}
+for (const design of mapDesigns) {
+  if (design.encounters && !encounters[design.encounters.table]) report(`${design.id}: 出現表 "${design.encounters.table}" が存在しない`);
+}
+const checkItems = (label: string, state: GameState) => {
+  for (const id of Object.keys(state.items)) if (!items[id]) report(`${label}: 道具 "${id}" が存在しない`);
+  for (const m of state.party) if (!members[m.id]) report(`${label}: 仲間 "${m.id}" が存在しない`);
+};
+checkItems('新しいゲーム', newGameState);
+for (const scene of scenes) checkItems(`場面 "${scene.id}"`, scene.state);
 
 const visited = new Set<string>([newGameState.mapId]);
 const queue = [newGameState.mapId];
