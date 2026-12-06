@@ -69,7 +69,7 @@ test('警官に見られながら建物に入ると、警戒は下がらず、�
   for (const p of police) expect(Math.abs(p.x - inside.player.x) + Math.abs(p.y - inside.player.y)).toBeLessThanOrEqual(3);
   const caught = await advance(page, (x) => x.battle !== null);
   expect(caught.mapId).toBe('shop-inside');
-  expect(caught.battle).not.toBeNull();
+  expect(caught.battle?.groups).toEqual([{ name: '警官', count: 1 }, { name: '警察犬', count: 1 }]);
 });
 
 test('警察との戦闘でこうさんすると逮捕され、罰金と没収のあと翌朝に町で再開する', async ({ page }) => {

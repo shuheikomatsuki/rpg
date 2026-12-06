@@ -29,6 +29,7 @@ export const messages: Messages = {
   'label.flee': ['にげる'],
   'battle.appear': ['{enemy}があらわれた！'],
   'battle.appear-group': ['{enemy}たちがあらわれた！'],
+  'battle.and': ['と'],
   'battle.log.attack': ['{name}のこうげき！'],
   'battle.log.damage-enemy': ['{enemy}に{damage}のダメージ！'],
   'battle.log.damage-party': ['{name}は{damage}のダメージを受けた！'],

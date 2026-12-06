@@ -38,6 +38,7 @@ export interface BattleView {
   readonly enemies: readonly { readonly name: string; readonly look: string; readonly color: string; readonly alive: boolean; readonly acting: boolean }[];
   readonly party: readonly { readonly name: string; readonly hp: number; readonly maxHp: number; readonly mp: number; readonly maxMp: number; readonly acting: boolean }[];
   readonly order: readonly { readonly side: Side; readonly look: string; readonly color: string }[];
+  readonly groups: readonly { readonly name: string; readonly count: number }[];
 }
 
 type BattleEnding = 'won' | 'lost' | 'fled' | 'surrendered';
@@ -485,8 +486,9 @@ export class Game {
     });
     this.movement = null;
     this.active = { battle: new Battle([...party, ...enemies], this.random, { canFlee: true }), enemyIds, symbolId, police, ending: null };
-    const first = content.enemies[enemyIds[0] ?? '']?.name ?? '';
-    this.say(enemyIds.length > 1 ? 'battle.appear-group' : 'battle.appear', { enemy: first });
+    const kinds = [...new Set(enemyIds)].map((id) => content.enemies[id]?.name ?? '');
+    const same = kinds.length === 1 && enemyIds.length > 1;
+    this.say(same ? 'battle.appear-group' : 'battle.appear', { enemy: kinds.join(this.line('battle.and', {})) });
   }
 
   private battleView(): BattleView | null {
@@ -499,7 +501,17 @@ export class Game {
       enemies: a.battle.enemies.map((f) => ({ name: f.name, look: f.look, color: color(f), alive: f.hp > 0, acting: f === actor })),
       party: a.battle.party.map((f) => ({ name: f.name, hp: f.hp, maxHp: f.maxHp, mp: f.mp, maxMp: f.maxMp, acting: f === actor })),
       order: a.ending ? [] : a.battle.order(6).map((f) => ({ side: f.side, look: f.look, color: color(f) })),
+      groups: this.enemyGroups(a.battle),
     };
+  }
+
+  private enemyGroups(battle: Battle): { name: string; count: number }[] {
+    const counts = new Map<string, number>();
+    for (const f of battle.alive('enemy')) {
+      const name = this.world.content.enemies[f.id]?.name ?? f.name;
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return [...counts].map(([name, count]) => ({ name, count }));
   }
 
   private command(command: BattleCommand): void {
