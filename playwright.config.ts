@@ -14,8 +14,9 @@ export default defineConfig({
     launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   projects: [
-    { name: 'preview', testIgnore: /production\.spec\.ts/, use: { baseURL: 'http://localhost:4173' } },
+    { name: 'preview', testIgnore: /(production|performance)\.spec\.ts/, use: { baseURL: 'http://localhost:4173' } },
     { name: 'production', testMatch: /production\.spec\.ts/, use: { baseURL: 'http://localhost:4174' } },
+    { name: 'performance', testMatch: /performance\.spec\.ts/, dependencies: ['preview', 'production'], fullyParallel: false, use: { baseURL: 'http://localhost:4173' } },
   ],
   webServer: [
     { command: 'node scripts/serve.ts dist-preview 4173', url: 'http://localhost:4173', reuseExistingServer: false },

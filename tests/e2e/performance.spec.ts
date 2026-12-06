@@ -7,6 +7,8 @@ const cpuSlowdown = 4;
 const warmupMs = 1000;
 const measureMs = 3000;
 
+test.describe.configure({ mode: 'serial' });
+
 for (const scene of heavyScenes) {
   test(`性能: ${scene}（CPU ${cpuSlowdown}分の1）`, async ({ page }) => {
     const cdp = await page.context().newCDPSession(page);
